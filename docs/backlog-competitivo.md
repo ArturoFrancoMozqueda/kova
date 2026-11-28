@@ -37,7 +37,7 @@ no se usan como evidencia hasta contrastarlas con fuentes fechadas.
 | A | Offline: recarga, reconexión, sin duplicados | 1 | [offline_sync](../specs/orders/offline_sync.md), e2e `offline-sale-real` | — |
 | A | Tickets 58/80 mm, cajón, lector | 3 | Impresión del navegador, cajón ESC/POS por red; [matriz](runbooks/pos-hardware-acceptance.md) | Prueba física por modelo |
 | B | Productos, SKU, código de barras, modificadores con precio | 1 | `catalog/`, `modifiers/` | — |
-| B | Importación y exportación CSV/XLSX con vista previa | 1 | ADR-013, `test_catalog_import.py`, `test_catalog_export.py` (en revisión) | — |
+| B | Importación y exportación CSV/XLSX con vista previa | 1 | ADR-013, `test_catalog_import.py`, `test_catalog_export.py` (#410) | — |
 | B | Costo desconocido distinto de cero | 1 | `products.cost_price` nullable, `order_items.unit_cost` | — |
 | B | Insumos no vendibles, unidades y conversiones | 1 (publicada 26-nov, #392) | [ingredients_units](../specs/inventory/ingredients_units.md), `test_ingredients_units.py` | Aceptación en un negocio; recetas (E3) |
 | B | Modificador con costo/consumo | 1 (publicada 26-nov, #395) | `modifier_option_consumptions` | Aceptación en un negocio |
@@ -49,10 +49,10 @@ no se usan como evidencia hasta contrastarlas con fuentes fechadas.
 | D | Unidad de compra distinta a la de consumo | 1 (publicada 26-nov, #392) | Factor congelado por partida, recepción convertida | Aceptación en un negocio |
 | D | Traspasos entre sucursales | 1 | `branches/transfers.py` | — |
 | D | Sugerencias de reposición → compra aprobada | 1 | `replenishment/` | Incluir insumos (E5) |
-| D | Cobertura estimada (`days_until_out`) | 1 | `inventory/service.py`, `test_waste_cost_and_coverage.py` (en revisión) | — |
+| D | Cobertura estimada (`days_until_out`) | 1 | `inventory/service.py`, `test_waste_cost_and_coverage.py` (#411) | — |
 | E | Costo histórico por partida y margen | 1 | ADR-010, `test_report_margins.py` | Costo por receta (E3) |
 | E | Gastos y resultado operativo aproximado | 3 | ADR-012/015, flag `margin_reports` | Activación por negocio |
-| E | Merma valorizada | 1 | Costo por unidad guardado en cada merma (migración `0118`, en revisión); devoluciones sin reponer visibles (E1) | — |
+| E | Merma valorizada | 1 | Costo por unidad guardado en cada merma (migración `0118`, #411); devoluciones sin reponer visibles (E1) | — |
 | F | Pedidos con fecha comprometida, apartado y seguimiento | 1 | `customer_orders/`, ADR-014 | — |
 | F | Cotizaciones | 1 | `quotes/` | — |
 | F | Anticipos, abonos y saldo | 1 | Anticipos con política por negocio (E6) | Uso real del caso integral 3 |
@@ -71,9 +71,9 @@ no se usan como evidencia hasta contrastarlas con fuentes fechadas.
 | K | Roles fijos, permisos de descuento/devolución/ajuste, sucursales | 1 | `rbac/permissions.py`, `branches/` | — |
 | K | Permiso para ver costos, PIN rápido, asistencia | 5 | — | P3 |
 | L | Presets por giro, tour, importación, exportación de cuenta | 1–2 | `onboarding/`, `account_lifecycle/` | Asistente inicial por giro |
-| M | Panel de control y cola de operaciones | 1 | `reports/control.py`; E5 (#399); ventas del dispositivo por sincronizar en Pendientes (en revisión) | — |
+| M | Panel de control y cola de operaciones | 1 | `reports/control.py`; E5 (#399); ventas del dispositivo por sincronizar en Pendientes (#413) | — |
 | M | Asistente con respuestas ancladas | 3 | ADR-017/034 | Corpus y revisión humana |
-| 9 | Medición de tareas (venta, pedido, recepción, reposición, producción, cierre de turno) | 1 | `telemetry/useTaskMeasurement.ts`, [task_experience](../specs/reports/task_experience.md); producción y cierre en revisión | — |
+| 9 | Medición de tareas (venta, pedido, recepción, reposición, producción, cierre de turno) | 1 | `telemetry/useTaskMeasurement.ts`, [task_experience](../specs/reports/task_experience.md); producción y cierre (#412) | — |
 
 ## Backlog priorizado
 
@@ -144,8 +144,10 @@ evidencia en [`current-sprint.md`](current-sprint.md).
 
 ## Punto de continuación
 
-1. E1 a E8, E8b y la división de cuenta por persona están publicadas; producción sirve
-   `403e63b8`.
+1. E1 a E8, E8b y la división de cuenta por persona están publicadas. El 28 de noviembre se
+   publicaron también la exportación del catálogo (#410), la merma con su costo histórico (#411),
+   la medición de producción y cierre de turno (#412) y las ventas por sincronizar en Pendientes
+   (#413); producción sirve `11555fe8`.
 2. Falta probar con negocios reales: la cola de preparación con dos dispositivos, el anticipo de un
    pastel (caso integral 3), una cuenta dividida entre amigos y una promoción con cupón.
    Decisiones en ADR-044, ADR-045 y ADR-046.
