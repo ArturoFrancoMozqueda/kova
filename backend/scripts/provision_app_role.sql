@@ -227,6 +227,10 @@ BEGIN
             ('prep_tickets', 'SELECT, INSERT'),
             ('coupons', 'SELECT, INSERT'),
             ('coupon_redemptions', 'SELECT, INSERT'),
+            ('dining_tables', 'SELECT, INSERT'),
+            ('open_tabs', 'SELECT, INSERT'),
+            ('open_tab_items', 'SELECT, INSERT'),
+            ('tab_prep_tickets', 'SELECT, INSERT'),
             ('modifier_option_consumptions', 'SELECT, INSERT, DELETE'),
             ('refunds', 'SELECT, INSERT'),
             ('telemetry_events', 'INSERT'),
@@ -353,6 +357,16 @@ DO $$ BEGIN
         GRANT UPDATE (last_number) ON TABLE prep_daily_numbers TO kova_app;
         GRANT UPDATE (status, version, preparing_at, ready_at, delivered_at, updated_by_user_id,
             updated_at) ON TABLE prep_tickets TO kova_app;
+    END IF;
+    -- Tables and open tabs (0119); absent on earlier revisions.
+    IF to_regclass('public.tab_prep_tickets') IS NOT NULL THEN
+        GRANT UPDATE (name, position, is_active, updated_at) ON TABLE dining_tables TO kova_app;
+        GRANT UPDATE (table_id, status, version, closed_at, closed_by_user_id, sale_order_id,
+            cancel_reason, updated_at) ON TABLE open_tabs TO kova_app;
+        GRANT UPDATE (round_number, status, removed_by_user_id, removed_at, remove_reason)
+            ON TABLE open_tab_items TO kova_app;
+        GRANT UPDATE (status, version, preparing_at, ready_at, delivered_at, updated_by_user_id,
+            updated_at) ON TABLE tab_prep_tickets TO kova_app;
     END IF;
     IF to_regclass('public.customer_order_settings') IS NOT NULL THEN
         GRANT UPDATE (deposit_minimum_percent, cancelled_deposit_policy, updated_by_user_id,

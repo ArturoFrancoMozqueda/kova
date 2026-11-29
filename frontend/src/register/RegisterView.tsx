@@ -13,6 +13,7 @@ import { DrawerActions } from "@/hardware/DrawerActions";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CustomerOrderCheckoutRegister } from "@/customerOrders/CustomerOrderCheckoutRegister";
+import { TabCheckoutRegister } from "@/dining/TabCheckoutRegister";
 import { resolveActiveCustomer, type Customer } from "@/customers/api";
 import { SaleCustomerSummary } from "./SaleCustomerSummary";
 import { MemberLookup } from "./MemberLookup";
@@ -2709,9 +2710,13 @@ function RegularRegisterView() {
 export default function RegisterView() {
   const [searchParams] = useSearchParams();
   const customerOrderId = searchParams.get("customerOrderId");
+  const tabId = searchParams.get("tabId");
 
   if (customerOrderId) {
     return <CustomerOrderCheckoutRegister orderId={customerOrderId} />;
+  }
+  if (tabId) {
+    return <TabCheckoutRegister tabId={tabId} />;
   }
 
   return <RegularRegisterView />;

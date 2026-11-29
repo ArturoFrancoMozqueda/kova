@@ -17,7 +17,7 @@ import { resolveApiErrorMessage, safeUserMessage } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
 import { useIsOnline } from "@/offline/useSyncQueue";
 import { changePrepTicketStatus, getPrepQueue, type PrepCard, type PrepStation, type PrepStatus } from "./api";
-import { cardTitle, isLate, needsPayment, next, nextLabels, orderStatusFor, previous, statusLabels, waitingMinutes } from "./flow";
+import { cardSubtitle, cardTitle, isLate, needsPayment, next, nextLabels, orderStatusFor, previous, statusLabels, waitingMinutes } from "./flow";
 import { StationsButton } from "./StationsDialog";
 
 export const PREP_QUEUE_KEY = ["prep-queue"] as const;
@@ -57,7 +57,7 @@ export default function PrepQueueView() {
     setBusy(`${card.kind}:${card.id}:${card.station_id}`);
     setError(null);
     try {
-      if (card.kind === "sale") await changePrepTicketStatus(card.id, card.version, status);
+      if (card.kind === "sale" || card.kind === "tab") await changePrepTicketStatus(card.id, card.version, status);
       else await changeCustomerOrderStatus(card.id, card.version, orderStatusFor[status]);
       await queryClient.invalidateQueries({ queryKey: PREP_QUEUE_KEY });
     } catch (caught) {
@@ -76,7 +76,7 @@ export default function PrepQueueView() {
     <ViewLayout width="wide" className="animate-fade-in">
       <ViewHeader
         title="Preparación"
-        meta="Lo que se cobra en Caja y los pedidos del día, por estación. Se actualiza solo en todos los dispositivos."
+        meta="Lo que se cobra en Caja, lo que piden las mesas y los pedidos del día, por estación. Se actualiza solo en todos los dispositivos."
         actions={isManager ? <StationsButton onChanged={() => void queryClient.invalidateQueries({ queryKey: PREP_QUEUE_KEY })} /> : undefined}
       />
       {!isOnline ? <p role="status" className="mt-4 rounded-kova-md border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning-foreground">Sin conexión: la cola no se actualiza. Las ventas sin conexión llegan aquí al sincronizarse.</p> : null}
@@ -157,7 +157,7 @@ function PrepCardView({ card, station, showStation, now, busy, isManager, onMove
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-2xl font-bold tabular-nums leading-none">{cardTitle(card)}</p>
-            <p className="mt-1 truncate text-sm text-muted-foreground">{[card.kind === "customer_order" ? "Pedido" : null, card.customer_name, showStation ? station?.name : null].filter(Boolean).join(" · ") || "Mostrador"}</p>
+            <p className="mt-1 truncate text-sm text-muted-foreground">{cardSubtitle(card, showStation ? station?.name ?? null : null)}</p>
           </div>
           {card.status !== "delivered" ? (
             <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums", late ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground")}>

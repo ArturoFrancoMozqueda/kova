@@ -625,6 +625,13 @@ def create_order(
         reserved_by_product = customer_order_repo.active_reserved_for_products(
             db, tenant_id=tenant_id, product_ids=tracked_ids
         )
+        # Pieces already served to a table that has not paid are held too (ADR-047).
+        from app.dining import service as dining_service
+
+        for product_id, held in dining_service.held_for_products(
+            db, tenant_id=tenant_id, product_ids=tracked_ids
+        ).items():
+            reserved_by_product[product_id] = reserved_by_product.get(product_id, 0) + held
         for product_id, requested_qty in quantity_by_product.items():
             on_hand = on_hand_by_product.get(product_id, 0)
             reserved = reserved_by_product.get(product_id, 0)
@@ -1390,6 +1397,9 @@ def create_void(
     db.add(order)
     prep_service.cancel_for_sale(db, tenant_id=tenant_id, order_id=order.id)
     from app.coupons import service as coupon_service
+    from app.dining import service as dining_service
+
+    dining_service.cancel_for_sale(db, tenant_id=tenant_id, order_id=order.id)
 
     coupon_service.release_for_sale(db, tenant_id=tenant_id, order_id=order.id)
 

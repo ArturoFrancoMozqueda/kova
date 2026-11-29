@@ -13,6 +13,7 @@ const sectionDetails: Record<string, { description: string; keywords: string; ta
   "/register": { description: "Agrega productos y cobra una venta.", keywords: "vender cobrar caja ticket efectivo tarjeta servicio servicios identificar socio canjear recompensa" },
   "/customers": { description: "Consulta clientes y su historial.", keywords: "crear nuevo nueva agregar contactos compradores historial ficha cliente" },
   "/cupones": { description: "Crea códigos de promoción con vigencia y límites para Caja.", keywords: "cupon cupones codigo promocion descuento promo" },
+  "/mesas": { description: "Abre la cuenta de cada mesa, envía lo que piden a preparación y cóbrala al final.", keywords: "mesa mesas cuenta abierta comanda meseros salon terraza ronda" },
   "/preparacion": { description: "Prepara lo que se cobró en Caja y los pedidos del día, por estación.", keywords: "preparar barra cocina comanda orden lista cola estaciones" },
   "/pedidos": { description: "Prepara y entrega pedidos de clientes.", keywords: "crear nuevo nueva preparar encargos entregas pedidos" },
   "/orders": { description: "Consulta las ventas que ya registraste.", keywords: "historial ventas tickets devoluciones" },

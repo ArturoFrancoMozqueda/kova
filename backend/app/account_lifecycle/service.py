@@ -445,6 +445,32 @@ _EXPORT_TABLES = (
         _columns("id tenant_id name alert_minutes position is_active created_at updated_at"),
     ),
     ExportTable(
+        "dining_tables",
+        _columns("id tenant_id branch_id name position is_active created_at updated_at"),
+    ),
+    ExportTable(
+        "open_tabs",
+        _columns(
+            "id tenant_id branch_id table_id status version opened_by_user_id opened_at "
+            "closed_at closed_by_user_id sale_order_id cancel_reason updated_at"
+        ),
+    ),
+    ExportTable(
+        "open_tab_items",
+        _columns(
+            "id tenant_id branch_id tab_id product_id product_name quantity unit_price_amount "
+            "line_total_amount modifiers note round_number status added_by_user_id added_at "
+            "removed_by_user_id removed_at remove_reason"
+        ),
+    ),
+    ExportTable(
+        "tab_prep_tickets",
+        _columns(
+            "id tenant_id branch_id tab_id round_number station_id number local_date status "
+            "version received_at preparing_at ready_at delivered_at updated_by_user_id updated_at"
+        ),
+    ),
+    ExportTable(
         "prep_tickets",
         _columns(
             "id tenant_id branch_id order_id station_id number local_date status version "
@@ -755,6 +781,10 @@ _TENANT_DELETE_ORDER = (
     "order_items",
     "coupon_redemptions",
     "coupons",
+    "tab_prep_tickets",
+    "open_tab_items",
+    "open_tabs",
+    "dining_tables",
     "prep_tickets",
     "prep_daily_numbers",
     "customer_order_deposits",

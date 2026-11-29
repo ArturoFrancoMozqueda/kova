@@ -30,6 +30,7 @@ import app.cfdi.models  # noqa: F401
 import app.coupons.models  # noqa: F401
 import app.customer_orders.models  # noqa: F401
 import app.customers.models  # noqa: F401
+import app.dining.models  # noqa: F401
 import app.employees.models  # noqa: F401
 import app.expenses.models  # noqa: F401
 import app.idempotency.models  # noqa: F401
@@ -154,6 +155,7 @@ def _provision_kova_app() -> None:
                 "refund_payments recipes recipe_lines production_batches "
                 "customer_order_deposits customer_order_settings "
                 "prep_stations prep_daily_numbers prep_tickets coupons coupon_redemptions "
+                "dining_tables open_tabs open_tab_items tab_prep_tickets "
                 "table_reservations table_reservation_history "
                 "loyalty_appearances booking_pages booking_services booking_service_resources booking_availability public_bookings booking_history "
                 "public_catalog_links "
@@ -240,6 +242,21 @@ def _provision_kova_app() -> None:
         conn.execute(text(
             "GRANT UPDATE (status, version, preparing_at, ready_at, delivered_at, "
             "updated_by_user_id, updated_at) ON prep_tickets TO kova_app"
+        ))
+        conn.execute(text(
+            "GRANT UPDATE (name, position, is_active, updated_at) ON dining_tables TO kova_app"
+        ))
+        conn.execute(text(
+            "GRANT UPDATE (table_id, status, version, closed_at, closed_by_user_id, "
+            "sale_order_id, cancel_reason, updated_at) ON open_tabs TO kova_app"
+        ))
+        conn.execute(text(
+            "GRANT UPDATE (round_number, status, removed_by_user_id, removed_at, remove_reason) "
+            "ON open_tab_items TO kova_app"
+        ))
+        conn.execute(text(
+            "GRANT UPDATE (status, version, preparing_at, ready_at, delivered_at, "
+            "updated_by_user_id, updated_at) ON tab_prep_tickets TO kova_app"
         ))
         conn.execute(text("GRANT UPDATE (fiscal_data) ON fiscal_issuer_profiles TO kova_app"))
         conn.execute(text(

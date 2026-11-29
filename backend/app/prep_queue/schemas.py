@@ -63,8 +63,9 @@ class QueueItem(BaseModel):
 
 
 class QueueCard(BaseModel):
-    # sale: a counter sale's ticket; customer_order: a pedido shown with its own status.
-    kind: Literal["sale", "customer_order"]
+    # sale: a counter sale's ticket; customer_order: a pedido shown with its own status;
+    # tab: one round of a table's open tab (ADR-047).
+    kind: Literal["sale", "customer_order", "tab"]
     id: UUID
     station_id: UUID
     status: QueueStatus
@@ -73,6 +74,9 @@ class QueueCard(BaseModel):
     folio: str | None = None
     customer_name: str | None = None
     sale_order_id: UUID | None = None
+    # Tabs only: the table and which round of its orders this is.
+    table_name: str | None = None
+    round_number: int | None = None
     # Pedidos only: whether the sale is paid, and the promised time.
     payment_status: str | None = None
     promised_at: datetime | None = None

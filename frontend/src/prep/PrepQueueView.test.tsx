@@ -114,3 +114,16 @@ it("does not move orders while offline", async () => {
   expect(await screen.findByText(/Sin conexión: la cola no se actualiza/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Empezar" })).toBeDisabled();
 });
+
+it("shows a table's round with its name and moves it like a counter ticket", async () => {
+  api.queue.mockResolvedValue(queue([
+    card({ kind: "tab", id: "tab-ticket", number: 14, table_name: "Terraza 2", round_number: 2, sale_order_id: null }),
+  ]));
+  renderView();
+  const received = await screen.findByRole("region", { name: "Recibido" });
+  expect(within(received).getByText("Terraza 2")).toBeVisible();
+  expect(within(received).getByText("Ronda 2 · #14 · Barra")).toBeVisible();
+  fireEvent.click(within(received).getByRole("button", { name: "Empezar" }));
+  await waitFor(() => expect(api.ticket).toHaveBeenCalledWith("tab-ticket", 1, "preparing"));
+  expect(api.order).not.toHaveBeenCalled();
+});

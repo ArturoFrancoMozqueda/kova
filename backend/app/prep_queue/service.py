@@ -8,6 +8,8 @@
   a second state for them. Their changes go through Pedidos.
 - A sale synced from offline long after it was rung is not queued: by then it
   was already prepared.
+- A table's open tab sends its items in rounds; each round has its own tickets
+  (`tab_prep_tickets`, ADR-047) that move through the same flow.
 """
 
 from collections import defaultdict
@@ -375,10 +377,15 @@ def queue(db: Session, *, tenant_id: UUID) -> dict:
     now = _now()
     stations = list_stations(db, tenant_id=tenant_id)
     active = {station.id for station in stations}
+    from app.dining import service as dining_service
+
     cards = [
         card
         for card in _ticket_cards(db, tenant_id=tenant_id, now=now)
         + _customer_order_cards(db, tenant_id=tenant_id, now=now)
+        + dining_service.queue_cards(
+            db, tenant_id=tenant_id, now=now, recent_delivered=RECENT_DELIVERED
+        )
         if card["station_id"] in active
     ]
     cards.sort(key=lambda card: card.get("promised_at") or card["received_at"])
@@ -389,22 +396,31 @@ def change_ticket_status(
     db: Session, *, tenant_id: UUID, user_id: UUID, role: str, ticket_id: UUID,
     body: TicketStatusChange,
 ) -> dict:
-    ticket = (
-        db.query(PrepTicket)
-        .filter(
-            PrepTicket.tenant_id == tenant_id,
-            PrepTicket.id == ticket_id,
-            PrepTicket.branch_id == active_branch_id(db, tenant_id),
+    from app.dining.models import TabPrepTicket
+
+    ticket = None
+    # Counter-sale and tab tickets share the flow; their ids never collide.
+    for model in (PrepTicket, TabPrepTicket):
+        ticket = (
+            db.query(model)
+            .filter(
+                model.tenant_id == tenant_id,
+                model.id == ticket_id,
+                model.branch_id == active_branch_id(db, tenant_id),
+            )
+            .with_for_update()
+            .first()
         )
-        .with_for_update()
-        .first()
-    )
+        if ticket is not None:
+            break
     if ticket is None:
         raise not_found("Orden de preparación no encontrada")
     if ticket.status == body.status:
         # A retry of a change that already happened answers with the current card.
         return _ticket_body(ticket)
     if ticket.status == "cancelled":
+        if isinstance(ticket, TabPrepTicket):
+            raise conflict("Este pedido de mesa se canceló; ya no se prepara")
         raise conflict("Esta venta se canceló; ya no se prepara")
     if ticket.version != body.version:
         raise conflict("Otra persona actualizó esta orden; revisa su estado")
@@ -436,7 +452,7 @@ def change_ticket_status(
     return body_out
 
 
-def _ticket_body(ticket: PrepTicket) -> dict:
+def _ticket_body(ticket) -> dict:
     return {
         "id": ticket.id, "status": ticket.status, "version": ticket.version,
         "number": ticket.number, "station_id": ticket.station_id,

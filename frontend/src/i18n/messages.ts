@@ -2550,6 +2550,7 @@ export const copy = {
   nav: {
     customers: "Clientes",
     prepQueue: "Preparación",
+    tables: "Mesas",
     coupons: "Cupones",
     assistant: "Asistente",
     purchasing: "Compras y proveedores",

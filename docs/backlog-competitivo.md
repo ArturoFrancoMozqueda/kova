@@ -58,7 +58,7 @@ no se usan como evidencia hasta contrastarlas con fuentes fechadas.
 | F | Anticipos, abonos y saldo | 1 | Anticipos con política por negocio (E6) | Uso real del caso integral 3 |
 | F | Crédito a clientes | 5 | Diferido | Decisión del dueño |
 | G | Cola de preparación / estaciones | 1 | Cola por estación para Caja y pedidos (E7) | Comandas impresas y mesas después |
-| G | Mesas y cuentas abiertas | 5 | Solo solicitudes de mesa (ADR-033) | P3 |
+| G | Mesas y cuentas abiertas | 1 | Cuenta por mesa con rondas a Preparación y cobro por persona (E10, en revisión; [open_tabs](../specs/dining/open_tabs.md)) | Uso real; plano y comandas impresas siguen fuera |
 | H | Menú QR, catálogo público, seguimiento | 1 | `storefront/` | — |
 | H | Checkout en línea y pedidos programados | 5 | El pedido sale por WhatsApp | P2/P3 |
 | H | Reparto | 5 | Diferido | P3 |
@@ -89,7 +89,8 @@ no se usan como evidencia hasta contrastarlas con fuentes fechadas.
 | E7 | Cola de preparación de mostrador | P2 | E3 | Publicada (#405, release 46073577075) |
 | E8 | Cupones con vigencia, límites y compatibilidad | P2 | E1 | Publicada (#408, release 46088186882) |
 | E9 | CFDI Test | P2 | Emisor del dueño | Bloqueado externo |
-| E10+ | Variantes, mesas, reparto, PIN, campañas, Wallet, terminal | P3 | Decisiones/externos | Pendiente |
+| E10 | Mesas con cuenta abierta (1ª parte de E10) | P3 | E7 | En revisión |
+| E10+ | PIN rápido, variantes, reparto propio; campañas, Wallet, terminal | P3 | Orden decidido; externos | Pendiente |
 
 E1 va antes que recetas: sin separar dinero y reposición, una devolución de una bebida preparada
 regresaría inventario que ya se consumió. El resto del P0 (equipos físicos, conteo humano) es
@@ -151,5 +152,8 @@ evidencia en [`current-sprint.md`](current-sprint.md).
 2. Falta probar con negocios reales: la cola de preparación con dos dispositivos, el anticipo de un
    pastel (caso integral 3), una cuenta dividida entre amigos y una promoción con cupón.
    Decisiones en ADR-044, ADR-045 y ADR-046.
-3. Siguiente: E9 (CFDI Test, requiere el emisor del dueño) y E10+ (variantes, mesas, reparto, PIN,
-   campañas, Wallet, terminal), que dependen de decisiones o proveedores externos.
+3. **E10, mesas con cuenta abierta,** en rama `feat/dining-tabs`, sin publicar
+   ([contrato](../specs/dining/open_tabs.md), ADR-047, migración `0119`).
+4. Siguiente en E10 por decisión del dueño (28-nov): PIN rápido de cajero sobre la sesión abierta
+   (todos los planes), variantes y reparto propio. E9 (CFDI Test) espera el emisor del dueño;
+   campañas, Wallet y terminal dependen de proveedores externos.

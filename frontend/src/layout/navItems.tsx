@@ -1,6 +1,6 @@
 import type React from "react";
 import {
-  BarChart3, CalendarDays, ClipboardCheck, ClipboardList, Clock, CreditCard, FileText, Gift, Handshake,
+  Armchair, BarChart3, CalendarDays, ClipboardCheck, ClipboardList, Clock, CreditCard, FileText, Gift, Handshake,
   ChefHat, HeartHandshake, LayoutDashboard, LayoutGrid, LifeBuoy, ListChecks, MessagesSquare, Package, Receipt,
   Settings, ShoppingCart, Sparkles, Store, TicketPercent, Truck, Users, WalletCards, Workflow,
 } from "lucide-react";
@@ -34,6 +34,7 @@ export const adminNavItems: NavItem[] = [
   { to: "/register", label: copy.register.title, icon: <ShoppingCart className="h-4.5 w-4.5" />, group: "operation" },
   { to: "/pedidos", label: copy.app.customerOrders, icon: <ClipboardCheck className="h-4.5 w-4.5" />, group: "operation", permission: CUSTOMER_ORDER_VIEW_PERMISSION, feature: "customer_orders" },
   { to: "/preparacion", label: copy.nav.prepQueue, icon: <ChefHat className="h-4.5 w-4.5" />, group: "operation", permission: ORDER_CREATE_PERMISSION },
+  { to: "/mesas", label: copy.nav.tables, icon: <Armchair className="h-4.5 w-4.5" />, group: "operation", permission: ORDER_CREATE_PERMISSION },
   { to: "/orders", label: copy.orderList.title, icon: <ClipboardList className="h-4.5 w-4.5" />, group: "operation" },
   { to: "/shifts", label: copy.shiftView.title, icon: <Clock className="h-4.5 w-4.5" />, group: "operation" },
   { to: "/catalog", label: copy.catalog.title, icon: <LayoutGrid className="h-4.5 w-4.5" />, group: "business" },
@@ -67,6 +68,7 @@ export const cashierNavItems: NavItem[] = [
   { to: "/register", label: copy.register.title, icon: <ShoppingCart className="h-4.5 w-4.5" />, group: "operation" },
   { to: "/pedidos", label: copy.app.customerOrders, icon: <ClipboardCheck className="h-4.5 w-4.5" />, group: "operation", permission: CUSTOMER_ORDER_VIEW_PERMISSION, feature: "customer_orders" },
   { to: "/preparacion", label: copy.nav.prepQueue, icon: <ChefHat className="h-4.5 w-4.5" />, group: "operation", permission: ORDER_CREATE_PERMISSION },
+  { to: "/mesas", label: copy.nav.tables, icon: <Armchair className="h-4.5 w-4.5" />, group: "operation", permission: ORDER_CREATE_PERMISSION },
   { to: "/orders", label: copy.orderList.title, icon: <ClipboardList className="h-4.5 w-4.5" />, group: "operation" },
   { to: "/shifts", label: copy.shiftView.title, icon: <Clock className="h-4.5 w-4.5" />, group: "operation" },
   // Operational agenda only; its configuration stays owner/manager inside the view.
