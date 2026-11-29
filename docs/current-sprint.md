@@ -86,6 +86,24 @@ venta ([ADR-046](adr/ADR-046-cupones.md), [contrato](../specs/discounts/coupons.
 [PR #408](https://github.com/ArturoFrancoMozqueda/kova/pull/408) y el
 [release 46088186882](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46088186882): API y
 frontend sirven `403e63b8`. Falta su uso en un negocio real.
+Mejoras sin decisión pendiente del dueño, publicadas el 28 de noviembre una por una: exportar el
+catálogo a CSV o Excel con las columnas de la importación
+([PR #410](https://github.com/ArturoFrancoMozqueda/kova/pull/410),
+[release 46183050392](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46183050392),
+segundo intento); valorar la merma con el costo que tenía al registrarla, migración `0118_movement_unit_cost`
+([PR #411](https://github.com/ArturoFrancoMozqueda/kova/pull/411),
+[release 46179507790](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46179507790)); medir
+el tiempo de producción y del cierre de turno
+([PR #412](https://github.com/ArturoFrancoMozqueda/kova/pull/412),
+[release 46180476604](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46180476604)); y
+mostrar en Pendientes las ventas del dispositivo por sincronizar
+([PR #413](https://github.com/ArturoFrancoMozqueda/kova/pull/413),
+[release 46181718338](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46181718338)). API y
+frontend sirven `11555fe8`.
+Riesgo abierto: en `backend-native / acceptance` (1/16 de CPU) el proceso tardó entre 69 y 123 s
+en responder `/health` en estos releases, contra un límite de 120 s; el primer intento del #410 lo
+rebasó al reiniciar sin cambio medible en el tiempo de import (~0.65 s local). Ajustar el límite o
+la CPU de esa prueba es decisión del dueño.
 
 ## En producción
 
