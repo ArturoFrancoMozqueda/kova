@@ -1,7 +1,7 @@
 import { BranchesSettings } from "@/branches/BranchesSettings";
 import { DrawerSettings } from "@/hardware/DrawerSettings";
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/auth/useAuth";
 import { RoleAccessPreview } from "./RoleAccessPreview";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -44,6 +44,7 @@ import {
   type AccountDeletionStatus,
 } from "./api";
 import { cn } from "@/lib/utils";
+import { clearMemberPin, membersWithPin } from "@/auth/quickSwitch";
 import {
   cacheReceiptPaperWidth,
   normalizeReceiptPaperWidth,
@@ -140,7 +141,7 @@ function invitationStatusLabel(status: string): string {
 export default function SettingsView() {
   useDocumentTitle(copy.documentTitles.settings);
   const location = useLocation();
-  const { state, refresh } = useAuth();
+  const { state, refresh, logout } = useAuth();
   const { toast } = useToast();
   const tenantName = state.status === "authenticated" ? state.tenantName : "";
   const tenantId = state.status === "authenticated" ? state.tenantId : "";
@@ -185,6 +186,7 @@ export default function SettingsView() {
     tenantName: "",
     password: "",
   });
+  const navigate = useNavigate();
   const activeTab = tabFromPath(location.pathname);
   const isOwner = state.status === "authenticated" && state.user.role === "owner";
   const commercialBlocked = state.status === "authenticated" && state.commercialAccess?.allowed === false;
@@ -226,6 +228,16 @@ export default function SettingsView() {
       }
     }
   }, [loadScope, pendingAction, toast]);
+
+  // Quick cashier switch: who has a PIN, so the owner can clear a forgotten one.
+  const [pinMembers, setPinMembers] = useState<Set<string>>(new Set());
+  const loadPins = useCallback(() => membersWithPin()
+    .then((ids) => setPinMembers(new Set(ids)))
+    .catch(() => setPinMembers(new Set())), []);
+
+  useEffect(() => {
+    if (visibleActiveTab === "employees" && isOwner) void loadPins();
+  }, [visibleActiveTab, isOwner, loadPins]);
 
   const load = useCallback(async () => {
     // A save started in another business must not launch its old loader after
@@ -432,6 +444,21 @@ export default function SettingsView() {
     );
   }
 
+  if (state.status === "authenticated" && state.authMethod === "pin") {
+    // A quick cashier PIN session never reaches administration (ADR-048).
+    return (
+      <ViewLayout width="focused">
+        <Card>
+          <CardContent className="space-y-3 p-6">
+            <h1 className="text-xl font-semibold">Configuración pide tu contraseña</h1>
+            <p className="text-sm text-muted-foreground">Entraste con PIN de mostrador. Para cambiar datos del negocio, empleados o la suscripción, entra con tu correo y contraseña.</p>
+            <Button onClick={() => void logout().then(() => navigate("/login?correo=1"))}>Entrar con contraseña</Button>
+          </CardContent>
+        </Card>
+      </ViewLayout>
+    );
+  }
+
   return (
     <ViewLayout width="standard" className="space-y-6">
       <ViewHeader title={commercialBlocked ? copy.settings.accountDataTitle : copy.settings.title} meta={commercialBlocked ? undefined : copy.settings.subtitle} />
@@ -521,6 +548,7 @@ export default function SettingsView() {
         <CardHeader>
           <h2 className="text-lg font-semibold leading-none tracking-tight">{copy.settings.employees}</h2>
           <p className="text-sm text-muted-foreground">{copy.settings.inviteHelp}</p>
+          <p className="text-sm text-muted-foreground">Para el mostrador compartido, cada persona crea su PIN en <Link to="/cambio-rapido" className="font-medium text-foreground underline-offset-4 hover:underline">Cambio rápido de cajero</Link>.</p>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_17rem]">
@@ -565,7 +593,23 @@ export default function SettingsView() {
                   <p className="flex flex-wrap items-center gap-2 break-all font-medium"><InitialsAvatar name={employee.email} size="sm" className={employee.is_active ? undefined : "opacity-50"} />{employee.email}<StatusBadge domain="role" value={employee.role} label={roleLabel(employee.role)} /></p>
                   <p className="text-xs text-muted-foreground">
                     {employee.is_active ? copy.settings.active : copy.settings.inactive}
+                    {pinMembers.has(employee.membership_id) ? " · Tiene PIN de mostrador" : ""}
                   </p>
+                  {pinMembers.has(employee.membership_id) ? (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-auto px-0 text-xs"
+                      onClick={() => setPendingAction({
+                        title: "Borrar PIN de mostrador",
+                        body: `${employee.email} tendrá que crear un PIN nuevo para usar el cambio rápido de cajero.`,
+                        confirmLabel: "Borrar PIN",
+                        run: () => clearMemberPin(employee.membership_id).then(() => loadPins()),
+                      })}
+                    >
+                      Borrar PIN
+                    </Button>
+                  ) : null}
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {roleDescription(employee.role)}
                   </p>

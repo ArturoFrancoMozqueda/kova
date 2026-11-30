@@ -68,4 +68,8 @@ export type SessionProbeResponse =
       tenant_id: string;
       tenant_name: string;
       feature_flags: Record<string, boolean>;
+      /** "pin": opened with a quick cashier PIN, without administration. Absent on older backends. */
+      auth_method?: "password" | "pin";
+      /** This browser is a counter device enabled for the quick cashier switch. */
+      quick_switch_device?: { id: string; name: string } | null;
     };

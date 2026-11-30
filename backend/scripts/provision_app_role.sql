@@ -231,6 +231,8 @@ BEGIN
             ('open_tabs', 'SELECT, INSERT'),
             ('open_tab_items', 'SELECT, INSERT'),
             ('tab_prep_tickets', 'SELECT, INSERT'),
+            ('pos_devices', 'SELECT, INSERT'),
+            ('staff_pins', 'SELECT, INSERT, DELETE'),
             ('modifier_option_consumptions', 'SELECT, INSERT, DELETE'),
             ('refunds', 'SELECT, INSERT'),
             ('telemetry_events', 'INSERT'),
@@ -357,6 +359,12 @@ DO $$ BEGIN
         GRANT UPDATE (last_number) ON TABLE prep_daily_numbers TO kova_app;
         GRANT UPDATE (status, version, preparing_at, ready_at, delivered_at, updated_by_user_id,
             updated_at) ON TABLE prep_tickets TO kova_app;
+    END IF;
+    -- Quick cashier switch (0120); absent on earlier revisions.
+    IF to_regclass('public.staff_pins') IS NOT NULL THEN
+        GRANT UPDATE (last_used_at, revoked_at, revoked_by_user_id) ON TABLE pos_devices TO kova_app;
+        GRANT UPDATE (display_name, pin_hash, failed_attempts, locked_until, updated_at)
+            ON TABLE staff_pins TO kova_app;
     END IF;
     -- Tables and open tabs (0119); absent on earlier revisions.
     IF to_regclass('public.tab_prep_tickets') IS NOT NULL THEN

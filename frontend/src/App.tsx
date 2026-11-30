@@ -11,6 +11,7 @@ import { queryClient } from "./lib/queryClient";
 import RouteIndexing from "./seo/RouteIndexing";
 
 const AuthView = lazy(() => import("./auth/AuthView"));
+const LoginEntry = lazy(() => import("./auth/LoginEntry"));
 const ForgotPasswordView = lazy(() => import("./auth/ForgotPasswordView"));
 const ResetPasswordView = lazy(() => import("./auth/ResetPasswordView"));
 const VerifyEmailView = lazy(() => import("./auth/VerifyEmailView"));
@@ -39,6 +40,7 @@ const CustomerOrderFormView = lazy(() => import("./customerOrders/CustomerOrderF
 const CustomerOrderListView = lazy(() => import("./customerOrders/CustomerOrderListView"));
 const PrepQueueView = lazy(() => import("./prep/PrepQueueView"));
 const TablesView = lazy(() => import("./dining/TablesView"));
+const QuickSwitchSettingsView = lazy(() => import("./auth/QuickSwitchSettingsView"));
 const CouponsView = lazy(() => import("./coupons/CouponsView"));
 const OrderDetail = lazy(() => import("./orders/OrderDetail"));
 const OrderListView = lazy(() => import("./orders/OrderListView"));
@@ -99,7 +101,7 @@ export function AppRoutes() {
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             {/* Public */}
-            <Route path="/login" element={<AuthView mode="login" />} />
+            <Route path="/login" element={<LoginEntry />} />
             <Route path="/signup" element={<AuthView mode="signup" />} />
             <Route path="/forgot-password" element={<ForgotPasswordView />} />
             <Route path="/reset-password" element={<ResetPasswordView />} />
@@ -164,6 +166,7 @@ export function AppRoutes() {
               <Route path="/expenses" element={<ExpensesView />} />
               <Route path="/preparacion" element={<PrepQueueView />} />
               <Route path="/mesas" element={<TablesView />} />
+              <Route path="/cambio-rapido" element={<QuickSwitchSettingsView />} />
               <Route path="/cupones" element={<CouponsView />} />
               <Route path="/pedidos" element={<CustomerOrderListView />} />
               <Route path="/pedidos/nuevo" element={<CustomerOrderFormView />} />

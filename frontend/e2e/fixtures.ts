@@ -71,6 +71,16 @@ export const test = base.extend<GuardFixtures>({
             await route.fulfill({ json: [] });
             return;
           }
+          // Quick cashier switch (ADR-048): by default this browser is not an enabled
+          // counter device and nobody has a PIN. Quick-switch scenarios override these.
+          if (request.method() === "GET" && pathname === "/api/v1/auth/pin/people") {
+            await route.fulfill({ status: 401, json: { detail: "Este dispositivo no tiene activado el cambio rápido de cajero." } });
+            return;
+          }
+          if (request.method() === "GET" && pathname === "/api/v1/employees/pins") {
+            await route.fulfill({ json: [] });
+            return;
+          }
           // Register/settings discover an optional drawer. Hardware scenarios
           // override this exact route; other stories exercise the disabled default.
           if (request.method() === "GET" && pathname === "/api/v1/hardware/drawer") {

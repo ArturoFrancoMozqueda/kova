@@ -71,6 +71,10 @@ class UserSession(Base):
     ops_mfa_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # 'pin': opened with a quick cashier PIN on a trusted device (ADR-048); such a
+    # session cannot reach administration. NULL: a password session.
+    auth_method: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    pos_device_id: Mapped[UUID | None] = mapped_column(nullable=True)
 
 
 class OpsMfaFactor(Base):

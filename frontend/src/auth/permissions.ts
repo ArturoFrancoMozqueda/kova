@@ -25,6 +25,7 @@ export const SHIFT_OPEN_PERMISSION = "shifts.open";
 export const SHIFT_CLOSE_PERMISSION = "shifts.close";
 export const BILLING_VIEW_PERMISSION = "billing.view";
 export const BILLING_MANAGE_PERMISSION = "billing.manage";
+export const SETTINGS_MANAGE_PERMISSION = "settings.manage";
 /** Day-to-day agenda (list/create/reschedule/cancel appointments). Services,
  * availability and public booking configuration stay owner/manager. */
 export const APPOINTMENTS_OPERATE_PERMISSION = "appointments.operate";
@@ -110,8 +111,19 @@ export function permissionsForRole(role: string): Set<string> {
   return new Set(ROLE_PERMISSIONS[role] ?? []);
 }
 
+/** A quick cashier PIN session never reaches administration (mirrors the server's PASSWORD_ONLY). */
+export const PASSWORD_ONLY_PERMISSIONS: ReadonlySet<string> = new Set([
+  "users.manage", "billing.view", "billing.manage", "settings.manage", "fiscal.view", "fiscal.manage",
+]);
+
+export function permissionsForSession(role: string, authMethod: "password" | "pin" | undefined): Set<string> {
+  const permissions = permissionsForRole(role);
+  if (authMethod === "pin") for (const permission of PASSWORD_ONLY_PERMISSIONS) permissions.delete(permission);
+  return permissions;
+}
+
 export function usePermission(permission: string): boolean {
   const { state } = useAuthContext();
   if (state.status !== "authenticated") return false;
-  return permissionsForRole(state.user.role).has(permission);
+  return permissionsForSession(state.user.role, state.authMethod).has(permission);
 }

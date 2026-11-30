@@ -264,9 +264,12 @@ def require_commercial_access(permission: Permission):
         db: Session = Depends(get_db),
         ctx: tuple[User, Membership, UserSession] = Depends(get_current_session),
     ) -> tuple[User, Membership, UserSession]:
-        user, membership, _ = ctx
+        user, membership, session = ctx
         if not has_permission(membership.role, permission):
             raise forbidden()
+        from app.shared.dependencies import require_session_allows
+
+        require_session_allows(session, permission)
 
         enforce_commercial_access(db, request=request, user=user, membership=membership)
         return ctx

@@ -255,3 +255,9 @@ Refresh token rotation is replay-safe: old token is invalidated on rotation.
 | Password reset end-to-end | Integration | Beta |
 | Me returns correct tenant | Integration | Beta |
 | Unauthenticated → 401 | Integration | Beta |
+
+## Sesiones abiertas con PIN
+
+Un dispositivo de mostrador activado abre sesiones a nombre de cada persona con su PIN
+(`sessions.auth_method = 'pin'`). Duran como máximo 12 horas aunque se renueven y no alcanzan
+administración. Contrato: [cambio rápido de cajero](quick_cashier_pin.md), ADR-048.

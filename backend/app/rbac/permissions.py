@@ -89,5 +89,17 @@ ROLE_PERMISSIONS: dict[str, set[Permission]] = {
 }
 
 
+# A session opened with a quick cashier PIN (ADR-048) never reaches administration:
+# employees and permissions, subscription and payments, business settings and invoicing.
+PASSWORD_ONLY: frozenset[Permission] = frozenset({
+    Permission.USERS_MANAGE,
+    Permission.BILLING_VIEW,
+    Permission.BILLING_MANAGE,
+    Permission.SETTINGS_MANAGE,
+    Permission.FISCAL_VIEW,
+    Permission.FISCAL_MANAGE,
+})
+
+
 def has_permission(role: str, permission: Permission) -> bool:
     return permission in ROLE_PERMISSIONS.get(role, set())

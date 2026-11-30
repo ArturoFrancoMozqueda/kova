@@ -247,6 +247,9 @@ def test_session_probe_returns_false_without_cookie(client):
         "tenant_id": None,
         "tenant_name": None,
         "feature_flags": None,
+        # Quick cashier switch (ADR-048): unset without a session.
+        "auth_method": None,
+        "quick_switch_device": None,
     }
 
 
