@@ -257,6 +257,38 @@ No se cambió el plan, la visibilidad ni los permisos del repositorio.
 
 ## Continuidad observada y pendiente
 
+### Recuperación bloqueada por Vercel el 30 de noviembre de 2026
+
+El [release 46463828421](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46463828421) del
+PR #417 (`e6d830843a8ca967ed42a2a67d49ab7f5c648336`, migración aditiva `0120`) necesitó tres
+intentos.
+
+1. **Primer intento:** la aceptación nativa vio todavía el proceso anterior (`Backend commit
+   mismatch`) y terminó en `RELEASE_FAILED_RECOVERED` con frontend y API en `d4f575c1`. La
+   migración ya estaba aplicada y la versión anterior la ignora.
+2. **Segundo intento:** se reintentó con aprobación del dueño. La aceptación rechazó un proceso
+   nuevo distinto del capturado (`Unexpected native process during independent API publication`).
+   La recuperación restauró el Worker del frontend, pero Vercel Hobby rechazó el segundo rollback
+   del mismo release ("To rollback further than the previous production deployment, upgrade to
+   pro", 402) y terminó en `RECOVERY_BLOCKED` antes de restaurar el backend.
+   - **Estado resultante:** API en `e6d83084`, sitio en `d4f575c1`. Era funcional porque el
+     contrato de la API solo agregaba campos.
+   - **Verificación de solo lectura:** seis lecturas consecutivas del mismo SHA de API, proxy del
+     sitio y `/health/db` en 200. La memoria del contenedor en CI rondó 205 MB de 256 MB, igual que
+     las versiones anteriores.
+3. **Tercer intento:** se reintentó con aprobación del dueño y terminó en éxito.
+   - Aceptó `e6d83084` con 25 contratos nativos del mismo proceso (178 ms de mediana).
+   - La comprobación posterior confirmó el mismo SHA en API y sitio, proxy y base en 200 y las
+     rutas nuevas respondiendo.
+
+Pendiente:
+- revisar por qué la aceptación nativa vio cambiar el proceso del candidato durante la propagación;
+- revisar que una segunda recuperación en el mismo release depende de un rollback de Vercel que el
+  plan actual no permite.
+
+Hasta entonces, un release que ya se recuperó una vez no debe reintentarse sin verificar antes las
+identidades.
+
 ### Recuperación verificada el 12 de noviembre de 2026
 
 El [intento 43271461099](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/43271461099)
