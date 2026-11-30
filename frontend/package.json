@@ -27,12 +27,7 @@
     "check:bundle-secrets": "node scripts/check-bundle-secrets.mjs",
     "check:api-contract": "node scripts/check-openapi-contract.mjs",
     "optimize:og": "node scripts/optimize-og.mjs",
-    "test:e2e-preview:built": "node scripts/check-e2e-imports.mjs && playwright test --config=playwright.preview.config.ts",
-    "prebuild": "node scripts/security/picomatch.mjs --verify",
-    "pretest": "node scripts/security/picomatch.mjs --verify",
-    "predev": "node scripts/security/picomatch.mjs --verify",
-    "prepreview": "node scripts/security/picomatch.mjs --verify",
-    "prelint": "node scripts/security/picomatch.mjs --verify"
+    "test:e2e-preview:built": "node scripts/check-e2e-imports.mjs && playwright test --config=playwright.preview.config.ts"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.2.10",

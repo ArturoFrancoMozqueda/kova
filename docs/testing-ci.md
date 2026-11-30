@@ -58,25 +58,15 @@ incluidas herramientas de build y pruebas; los JSON conservan los avisos y conte
 incluidos paquetes sin versión corregida. Trivy bloquea HIGH/CRITICAL en OS y librerías de
 ambas imágenes, también sin corrección disponible. No se usan listas de exclusión ni
 `continue-on-error`; fallos de red, herramientas, inventario o reportes también bloquean.
-La única remediación local npm vigente corresponde a picomatch 2.3.2/4.0.4/4.0.7 y
-CVE-2026-112366, con fuentes, integridades, hashes por archivo y vigencia máxima de siete días.
-No es una versión oficial corregida ni una exclusión del aviso. El [expediente](audits/PICOMATCH-2026-11-17.md)
-y [ADR-038](adr/ADR-038-verificacion-local-picomatch.md) detallan alcance, evidencia, responsable,
-vencimiento y salida. Todos los HIGH deben quedar explicados por esa corrección; cualquier
-otro HIGH/CRITICAL bloquea. Los avisos menores siguen conservándose sin bloquear, incluso
-cuando son otra hoja de un paquete transitivo afectado también por picomatch.
+No hay remediaciones locales npm: la corrección local de picomatch se retiró
+([ADR-050](adr/ADR-050-retiro-correccion-local-picomatch.md)) porque su aviso fue retirado y
+picomatch solo se usa en herramientas de compilación. Cualquier HIGH/CRITICAL bloquea. Los avisos
+menores se conservan sin bloquear. `npm-security-decisions.json` resume cada lockfile sin
+reemplazar el JSON original de npm.
 
 Instala desde `frontend/` con `node scripts/security/install.mjs`, o desde la raíz con
-`node frontend/scripts/security/install.mjs --project <directorio>`. El instalador deshabilita
-hooks hasta comprobar y aplicar la corrección, y verifica de nuevo después de reconstruir.
-Usar directamente `npm ci` vuelve a instalar las fuentes sin corregir; los guards de build/test
-lo rechazan. CI, release, Docker y el stack de pruebas usan el instalador protegido.
-El gate reconstruye las tres versiones desde npm y corre las regresiones aisladas, conserva
-el raw de npm y de los seis ámbitos del catálogo global de GitHub en `reports/security`, y
-escribe la decisión separada en `npm-security-decisions.json`. Incluso un raw de npm con cero
-exige verificar la receta si hay copias de picomatch. Un cambio de catálogo, inventario,
-bytes, resultado, herramienta o caducidad bloquea. El token de lectura de CI sólo se utiliza
-para consultar GitHub; no llega a npm ni a los procesos de regresión.
+`node frontend/scripts/security/install.mjs --project <directorio>`: es un `npm ci` y el punto
+de instalación único de CI, release, Docker y el stack de pruebas.
 
 Cualquier excepción futura requiere revisión específica de CVE/paquete/versión, evidencia,
 responsable y fecha de vencimiento; no se permiten exclusiones generales por sistema
