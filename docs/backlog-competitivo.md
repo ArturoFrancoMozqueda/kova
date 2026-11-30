@@ -69,7 +69,7 @@ no se usan como evidencia hasta contrastarlas con fuentes fechadas.
 | J | WhatsApp oficial | 3 | Bloqueo Meta 3441107 ([expediente](runbooks/whatsapp-meta-app-review.md)) | Aprobación de Meta |
 | J | Terminal de pago / Wallet | 5 | Sin proveedor contratado | Decisión y contrato |
 | K | Roles fijos, permisos de descuento/devolución/ajuste, sucursales | 1 | `rbac/permissions.py`, `branches/` | — |
-| K | PIN rápido de cajero en dispositivo de mostrador | 1 | Cambio de persona con PIN, bloqueo por inactividad, sin administración (E10, en revisión; [quick_cashier_pin](../specs/auth/quick_cashier_pin.md)) | Uso real |
+| K | PIN rápido de cajero en dispositivo de mostrador | 1 | Cambio de persona con PIN, bloqueo por inactividad, sin administración (E10, #417; [quick_cashier_pin](../specs/auth/quick_cashier_pin.md)) | Uso real |
 | K | Permiso para ver costos, asistencia | 5 | — | P3 |
 | L | Presets por giro, tour, importación, exportación de cuenta | 1–2 | `onboarding/`, `account_lifecycle/` | Asistente inicial por giro |
 | M | Panel de control y cola de operaciones | 1 | `reports/control.py`; E5 (#399); ventas del dispositivo por sincronizar en Pendientes (#413) | — |
@@ -91,7 +91,7 @@ no se usan como evidencia hasta contrastarlas con fuentes fechadas.
 | E8 | Cupones con vigencia, límites y compatibilidad | P2 | E1 | Publicada (#408, release 46088186882) |
 | E9 | CFDI Test | P2 | Emisor del dueño | Bloqueado externo |
 | E10 | Mesas con cuenta abierta (1ª parte de E10) | P3 | E7 | Publicada (#415, release 46441699312) |
-| E10 | PIN rápido de cajero (2ª parte de E10) | P3 | — | En revisión |
+| E10 | PIN rápido de cajero (2ª parte de E10) | P3 | — | Publicada (#417, release 46463828421, tercer intento) |
 | E10+ | Variantes, reparto propio; campañas, Wallet, terminal | P3 | Orden decidido; externos | Pendiente |
 
 E1 va antes que recetas: sin separar dinero y reposición, una devolución de una bebida preparada
@@ -157,7 +157,8 @@ evidencia en [`current-sprint.md`](current-sprint.md).
 3. **E10, mesas con cuenta abierta,** publicada el 30 de noviembre; producción sirve `d4f575c1`
    ([contrato](../specs/dining/open_tabs.md), ADR-047, migración `0119`). Falta probarla en una
    cafetería con mesas.
-4. **E10, PIN rápido de cajero,** en rama `feat/quick-cashier-pin`, sin publicar
-   ([contrato](../specs/auth/quick_cashier_pin.md), ADR-048, migración `0120`).
+4. **E10, PIN rápido de cajero,** publicado el 30 de noviembre; producción sirve `e6d83084`
+   ([contrato](../specs/auth/quick_cashier_pin.md), ADR-048, migración `0120`). Falta probarlo en
+   un mostrador compartido.
 5. Siguiente en E10: variantes y reparto propio. E9 (CFDI Test) espera el emisor del dueño;
    campañas, Wallet y terminal dependen de proveedores externos.

@@ -112,12 +112,15 @@ abierta ([ADR-047](adr/ADR-047-mesas-y-cuentas-abiertas.md),
 noviembre con el [PR #415](https://github.com/ArturoFrancoMozqueda/kova/pull/415) y el
 [release 46441699312](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46441699312): API y
 frontend sirven `d4f575c1`. Falta su uso en un negocio real.
-Entrega E10 (segunda parte), en revisión: cambio rápido de cajero con PIN. Decisión del dueño
+Entrega E10 (segunda parte): cambio rápido de cajero con PIN. Decisión del dueño
 (30 de noviembre): cada persona crea su PIN; una sesión con PIN no entra a empleados, suscripción,
 configuración ni facturación; el dispositivo se bloquea tras 15 minutos sin uso
 ([ADR-048](adr/ADR-048-cambio-rapido-de-cajero.md),
-[contrato](../specs/auth/quick_cashier_pin.md)). Migración `0120_quick_cashier_pin`. No está
-publicada.
+[contrato](../specs/auth/quick_cashier_pin.md)). Migración `0120_quick_cashier_pin`. Publicada el
+30 de noviembre con el [PR #417](https://github.com/ArturoFrancoMozqueda/kova/pull/417) y el
+[release 46463828421](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46463828421) al
+tercer intento (incidente `RECOVERY_BLOCKED` documentado en [despliegue](despliegue.md)): API y
+frontend sirven `e6d83084`. Falta su uso en un negocio real.
 
 ## En producción
 
