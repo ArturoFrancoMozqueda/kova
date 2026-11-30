@@ -3,8 +3,8 @@
 
 Python advisories of any severity and unremediated npm HIGH/CRITICAL findings block CI.
 Image scans include unfixed HIGH/CRITICAL OS and language vulnerabilities.
-Raw advisories are retained. The exact, expiring picomatch and native OpenSSL
-remediations are verified separately. Network/tool/report errors fail closed.
+Raw advisories are retained. The exact, expiring native OpenSSL remediation is
+verified separately. Network/tool/report errors fail closed.
 """
 
 from __future__ import annotations
@@ -21,9 +21,6 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_BACKPORT_SPEC = importlib.util.spec_from_file_location("kova_npm_backport", ROOT / "scripts/npm_backport.py")
-BACKPORT = importlib.util.module_from_spec(_BACKPORT_SPEC)
-_BACKPORT_SPEC.loader.exec_module(BACKPORT)
 _OPENSSL_SPEC = importlib.util.spec_from_file_location("kova_native_openssl", ROOT / "scripts/native_openssl.py")
 native_openssl = importlib.util.module_from_spec(_OPENSSL_SPEC)
 _OPENSSL_SPEC.loader.exec_module(native_openssl)
@@ -190,7 +187,6 @@ def audit_python(output: Path) -> bool:
 
 def audit_npm(output: Path) -> bool:
     success = True
-    reviewed = None
     effective = []
     for index, lock in enumerate(NPM_LOCKS):
         print(f"npm advisory scan: {lock} (all dependencies, HIGH/CRITICAL gate)", flush=True)
@@ -204,28 +200,16 @@ def audit_npm(output: Path) -> bool:
                     if key not in {"KOVA_UPSTREAM_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"}})
         passed = False
         try:
-            inventory = json.loads((ROOT / lock).read_text())
             raw = json.loads(report_path.read_text())
             counts = raw["metadata"]["vulnerabilities"]
             if any(type(counts[key]) is not int or counts[key] < 0 for key in ("high", "critical")):
-                raise BACKPORT.BackportError("Invalid npm advisory counts")
+                raise ValueError("Invalid npm advisory counts")
             expected_exit = 1 if counts["high"] or counts["critical"] else 0
             if raw.get("error") or completed.returncode != expected_exit:
-                raise BACKPORT.BackportError("npm tool status/report mismatch")
-            has_picomatch = any(re.search(r"(?:^|/)node_modules/picomatch$", path)
-                                for path in inventory["packages"])
-            if has_picomatch:
-                if reviewed is None:
-                    BACKPORT.verify_install_contracts()
-                    reviewed, _ = BACKPORT.verify_recipes(
-                        output, token=os.environ.get("KOVA_UPSTREAM_GITHUB_TOKEN"),
-                    )
-                copies = BACKPORT.reviewed_lock_copies(inventory, reviewed)
-                passed = BACKPORT.raw_findings_covered(raw, inventory, copies)
-            else:
-                passed = npm_report_passed(report_path) and completed.returncode == 0
+                raise RuntimeError("npm tool status/report mismatch")
+            # No local remediation remains (ADR-050): any HIGH/CRITICAL blocks.
+            passed = npm_report_passed(report_path) and completed.returncode == 0
             effective.append({"lock": lock, "raw": report_path.name, "raw_counts": counts,
-                              "verified_local_backport": has_picomatch and passed,
                               "passed": passed})
         except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
             effective.append({"lock": lock, "passed": False, "reason": str(error)})
