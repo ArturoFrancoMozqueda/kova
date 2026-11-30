@@ -207,6 +207,14 @@ test.describe("Clientes, tarjeta visual y reserva pública con API/PostgreSQL/RL
           month: "long",
           timeZone: "UTC",
         }).format(new Date(`${day}T12:00:00Z`));
+        // The picker opens on the current month; at a month's end "in two days" is on the
+        // next page of the calendar.
+        const currentMonth = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Mexico_City", year: "numeric", month: "2-digit",
+        }).format(new Date());
+        if (day.slice(0, 7) !== currentMonth) {
+          await customerPage.getByRole("button", { name: "Mes siguiente" }).click();
+        }
         await customerPage
           .getByRole("button", { name: dayLabel, exact: true })
           .click();
