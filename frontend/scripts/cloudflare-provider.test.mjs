@@ -101,7 +101,9 @@ test("promotion publishes the same candidate assets to Cloudflare before public 
   assert.equal(calls[cfDeploy - 1].includes("--dry-run"), true);
 });
 
-test("failed public acceptance restores Cloudflare, Vercel and the Cloudflare backend in that order", async () => {
+// Cloudflare serves the site: the API is restored before the Vercel fallback,
+// whose domain is repointed without a plan-limited `vercel rollback`.
+test("failed public acceptance restores Cloudflare, the Cloudflare backend and then the Vercel domain", async () => {
   const calls = [];
   await recoverRelease({ phase: "acceptance", artifact, provider: {
     waitForPublicFrontend: async input => {
@@ -109,9 +111,12 @@ test("failed public acceptance restores Cloudflare, Vercel and the Cloudflare ba
     },
     restoreCloudflare: async captured => { assert.equal(captured, version); calls.push("cloudflare"); },
     waitForPublicBackend: async () => {},
-    restoreVercel: async () => calls.push("vercel"), restoreCloudflareBackend: async () => calls.push("backend"),
+    restoreVercel: async (_deployment, _url, options) => {
+      assert.deepEqual(options, { domainOnly: true }); calls.push("vercel");
+    },
+    restoreCloudflareBackend: async () => calls.push("backend"),
   }, verify: async () => calls.push("verified") });
-  assert.deepEqual(calls, ["cloudflare", "vercel", "backend", "frontend-ready", "verified"]);
+  assert.deepEqual(calls, ["cloudflare", "backend", "vercel", "frontend-ready", "verified"]);
 });
 
 test("failed Cloudflare restore stops recovery and keeps the incident blocking", async () => {

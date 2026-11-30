@@ -87,6 +87,10 @@ además de los jobs operativos. No atribuir un porcentaje de ahorro sin medir el
    3. Construye la imagen nativa (linux/amd64) y publica sólo el Worker/aplicación de ese slot.
       El gateway conserva la ruta anterior mientras su sonda fija comprueba arranque, SHA,
       base y oferta comercial. No se transmiten credenciales/cookies de callers a la sonda.
+      Si el slot reutilizado ya tenía el mismo SHA (reintento del mismo commit), antes de publicar
+      se registra el proceso que lo atiende; ese proceso nunca cuenta como preparado, sólo uno que
+      aparezca después de la imagen nueva. Si no responde en 60 segundos, se registra
+      `native_same_sha_slot_process_unidentified` y la aceptación estricta sigue siendo la defensa.
    4. Comprueba que la API anterior conserva versión y proceso; cambia sólo el binding del
       gateway. La aceptación directa/proxy exige el proceso preparado, incluso si ambos slots
       llevan el mismo SHA. Ante fallo, la recuperación vuelve al slot anterior sin rollout
@@ -110,12 +114,22 @@ La publicación y la recuperación comparten la misma instancia del proveedor de
 conservar el proceso esperado después de restaurar el gateway. Un proveedor de recuperación
 independiente dejaría al verificador esperando el proceso candidato que acaba de retirarse.
 
-Después de la primera sonda, la aceptación nativa vuelve a comprobar todos los contratos. Si
-durante la propagación aparece exactamente el proceso anterior capturado, puede repetir todo el
-barrido de lecturas: hasta 60 segundos y 15 barridos, con cada request limitado por el presupuesto
-restante. Su salud debe acreditar también SHA y controlador anteriores. Sólo un barrido completo
-del proceso objetivo permite aceptar. Procesos ajenos, SHA inesperados, errores de contrato,
-transporte o latencia siguen fallando; la sonda POST inválida de login nunca se repite.
+Después de la primera sonda, la aceptación nativa (`scripts/check_native_resident.py`) exige que
+el proceso objetivo se sostenga cuando hay un cambio de proceso:
+
+- **Barridos de estabilidad:** sólo `/health` y `/health/db`, ocho lecturas cada uno y cada tres
+  segundos.
+- **Ventana:** al menos 45 segundos y cuatro barridos seguidos sólo del proceso objetivo.
+- **Proceso anterior:** si aparece exactamente el capturado, cuya salud debe acreditar SHA y
+  controlador anteriores, la ventana vuelve a empezar.
+- **Barrido final:** después de la ventana corren los 25 contratos, el presupuesto de latencia y
+  una sola sonda POST inválida de login. Si ahí aparece el proceso anterior, la ventana reinicia.
+- **Presupuesto:** 300 segundos en total, con cada request limitado por el tiempo restante.
+
+Un barrido limpio no basta: el 30 de noviembre de 2026 el gateway anterior siguió respondiendo
+unos 30 segundos después de uno. Procesos ajenos, SHA inesperados, errores de contrato, transporte
+o latencia siguen fallando de inmediato, aunque el mismo barrido también vea el proceso anterior.
+Sin cambio de proceso, basta un barrido completo como antes.
 
 ## Recuperación automática
 
@@ -125,7 +139,7 @@ Si algo falla después de empezar a modificar producción, `release-recovery.mjs
 | Fase | Qué restaura |
 |---|---|
 | `candidate` | Slots: gateway exacto y jobs, preparando antes la API anterior; artefactos históricos: tres Workers e imagen capturados |
-| `promotion` / `acceptance` | Primero el frontend (Worker Cloudflare, luego Vercel) y después el backend |
+| `promotion` / `acceptance` | Con Cloudflare sirviendo el sitio: Worker `kova-frontend`, luego el backend y al final el dominio de respaldo en Vercel. Sin Cloudflare: Vercel y después el backend |
 
 Después vuelve a verificar todo contra el SHA anterior. Reglas:
 
@@ -135,6 +149,12 @@ Después vuelve a verificar todo contra el SHA anterior. Reglas:
   nuevas ofertas no elimina las referencias de los Prices que necesitan las suscripciones existentes.
 - Las verificaciones rechazan redirecciones HTTP; un header de bypass del candidato no se
   reenvía a otro origen. La aceptación pública no utiliza bypass.
+- Con Cloudflare sirviendo el sitio, Vercel es sólo respaldo: la recuperación reasigna su dominio
+  de producción con `vercel alias set` al deployment capturado y no usa `vercel rollback`. Vercel
+  Hobby sólo permite volver al deployment de producción inmediato anterior, así que un segundo
+  rollback en el mismo release falla con 402. Si reasignar el dominio falla, la recuperación igual
+  restaura y verifica sitio y API, y después termina en `RECOVERY_BLOCKED` indicando que falta el
+  respaldo de Vercel.
 - Un release recuperado deja CI en rojo (`RELEASE_FAILED_RECOVERED`).
 - `RECOVERY_BLOCKED` es un incidente: no reintentes a ciegas. Revisa el estado en Cloudflare
   (incluido un rollout de Container en curso) y usa el artefacto `release-rollback-<sha>-attempt-<n>`
@@ -281,13 +301,33 @@ intentos.
    - La comprobación posterior confirmó el mismo SHA en API y sitio, proxy y base en 200 y las
      rutas nuevas respondiendo.
 
-Pendiente:
-- revisar por qué la aceptación nativa vio cambiar el proceso del candidato durante la propagación;
-- revisar que una segunda recuperación en el mismo release depende de un rollback de Vercel que el
-  plan actual no permite.
+Causas confirmadas en los logs de los tres intentos:
 
-Hasta entonces, un release que ya se recuperó una vez no debe reintentarse sin verificar antes las
-identidades.
+- **Primer intento:** el gateway cambió de slot a las 16:50:10 UTC.
+  - La aceptación del candidato pasó tres segundos después sin ver el proceso anterior.
+  - La de la aceptación pública lo vio una vez y aceptó el barrido siguiente.
+  - Segundos después, `verify-deployment` todavía leyó `d4f575c1` directo en la API. La propagación
+    del gateway era intermitente y un barrido limpio no lo demostraba.
+- **Segundo intento:** reutilizó el slot blue, que conservaba el proceso del primer intento con el
+  mismo SHA `e6d83084`.
+  - Ese proceso respondió la sonda del candidato con SHA, base y oferta correctos cinco segundos
+    después de publicar la imagen nueva (en los otros intentos la preparación tardó unos 90
+    segundos) y quedó como proceso esperado.
+  - Durante la aceptación, el proceso de la imagen nueva lo reemplazó y la verificación estricta lo
+    rechazó como ajeno.
+- **Recuperación bloqueada:** restauraba Vercel con `vercel rollback` antes del backend. Vercel Hobby
+  rechazó el segundo rollback del mismo release y la API quedó sin restaurar.
+
+Corrección (scripts de release):
+
+- la aceptación nativa exige la ventana de estabilidad descrita en
+  [Pasos del job de release](#pasos-del-job-de-release);
+- un reintento del mismo commit no acepta el proceso que ya atendía el slot reutilizado;
+- con Cloudflare sirviendo el sitio, la recuperación restaura el backend antes de Vercel y reasigna
+  sólo su dominio, sin depender de un rollback limitado por el plan.
+
+Las pruebas reproducen las tres secuencias; la corrección todavía no se ha observado en un release
+real. `RECOVERY_BLOCKED` sigue siendo un incidente y no se reintenta sin verificar identidades.
 
 ### Recuperación verificada el 12 de noviembre de 2026
 

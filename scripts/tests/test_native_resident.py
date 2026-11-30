@@ -14,6 +14,25 @@ resident = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(resident)
 TARGET_SHA, PREVIOUS_SHA = "b" * 40, "a" * 40
 TARGET_PROCESS, PREVIOUS_PROCESS = "b" * 32, "a" * 32
+HANDOFF = dict(sha=TARGET_SHA, expected_process_id=TARGET_PROCESS,
+               previous_process_id=PREVIOUS_PROCESS, previous_sha=PREVIOUS_SHA)
+
+
+class FakeClock:
+    """Monotonic time that only advances when the checker sleeps."""
+
+    def __init__(self):
+        self.now = 1000.0
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def patched(self):
+        from contextlib import ExitStack
+        stack = ExitStack()
+        stack.enter_context(patch.object(resident.time, "monotonic", side_effect=lambda: self.now))
+        stack.enter_context(patch.object(resident.time, "sleep", side_effect=self.sleep))
+        return stack
 
 
 def health_response(sha, process):
@@ -70,49 +89,113 @@ class ResidentAcceptanceTests(unittest.TestCase):
                                      previous_process_id=PREVIOUS_PROCESS, previous_sha=PREVIOUS_SHA)
                 self.assertIs(type(caught.exception), exception)
 
-    def test_a_mixed_sample_restarts_the_whole_sweep_before_any_validation_post(self):
+    def test_a_mixed_sample_restarts_the_window_and_posts_only_on_the_final_sweep(self):
+        clock = FakeClock()
         reads, posts = [], []
-        old_seen = False
         lock = threading.Lock()
 
         def observe(base, path, expected, **kwargs):
-            nonlocal old_seen
             with lock:
                 if kwargs.get("method") == "POST":
-                    posts.append(path)
-                else:
-                    reads.append(path)
-                if len(reads) == 2 and not old_seen:
-                    old_seen = True
+                    posts.append((clock.now, path))
+                    return TARGET_PROCESS, 10
+                reads.append(path)
+                if len(reads) == 2:
                     raise resident.PreviousResidentProcess("captured previous")
             return TARGET_PROCESS, 10
 
         with patch.object(resident, "observe", side_effect=observe), patch("builtins.print"), \
-                patch.object(resident.time, "sleep") as sleep:
-            result = resident.verify("https://example.invalid", sha=TARGET_SHA,
-                                     expected_process_id=TARGET_PROCESS,
-                                     previous_process_id=PREVIOUS_PROCESS, previous_sha=PREVIOUS_SHA,
+                clock.patched():
+            result = resident.verify("https://example.invalid", **HANDOFF,
                                      check_private_bindings=True)
-        self.assertTrue(old_seen)
         self.assertEqual(result["contracts"], 25)
-        self.assertGreaterEqual(len(reads), 27)
-        self.assertEqual(posts, ["/api/v1/auth/login"])
-        sleep.assert_called_once()
+        self.assertGreaterEqual(result["stable_sweeps"], resident.HANDOFF_STABLE_SWEEPS)
+        self.assertGreaterEqual(result["stable_seconds"], resident.HANDOFF_STABLE_SECONDS)
+        self.assertEqual([path for _, path in posts], ["/api/v1/auth/login"])
 
-    def test_unknown_errors_never_retry_and_known_previous_has_an_attempt_ceiling(self):
-        kwargs = dict(sha=TARGET_SHA, expected_process_id=TARGET_PROCESS,
-                      previous_process_id=PREVIOUS_PROCESS, previous_sha=PREVIOUS_SHA)
-        with patch.object(resident, "_verify_once", side_effect=RuntimeError("foreign identity")) as verify, \
+    def test_attempt_one_previous_gateway_reappearing_after_a_clean_sweep_is_not_accepted(self):
+        # Release 46463828421 attempt 1: one previous sighting, one clean sweep
+        # accepted, then verify-deployment still read the previous release.
+        clock = FakeClock()
+        previous_at = {clock.now, clock.now + 2 * resident.HANDOFF_PAUSE_SECONDS}
+        events = []
+
+        def observe(base, path, expected, **kwargs):
+            if kwargs.get("method") != "POST" and clock.now in previous_at:
+                raise resident.PreviousResidentProcess("captured previous")
+            return TARGET_PROCESS, 10
+
+        with patch.object(resident, "observe", side_effect=observe), clock.patched(), \
+                patch("builtins.print", side_effect=lambda line, **_: events.append(json.loads(line))):
+            result = resident.verify("https://example.invalid", **HANDOFF,
+                                     check_private_bindings=True)
+        propagating = [event for event in events if event.get("event")]
+        self.assertEqual(len(propagating), 2)
+        self.assertEqual(events[-1], result)
+        last_previous = max(previous_at)
+        self.assertGreaterEqual(clock.now - last_previous, resident.HANDOFF_STABLE_SECONDS)
+        self.assertGreaterEqual(result["stable_seconds"], resident.HANDOFF_STABLE_SECONDS)
+
+    def test_a_handoff_waits_for_the_window_even_without_a_previous_sighting(self):
+        # Attempt 1 candidate phase never saw the previous process, yet the
+        # previous gateway still answered about 30 seconds later.
+        clock = FakeClock()
+        started = clock.now
+        sweeps = []
+        with patch.object(resident, "_stability_sweep", side_effect=lambda *a, **k: sweeps.append(clock.now)), \
+                patch.object(resident, "_verify_once", return_value={"contracts": 24}) as final, \
+                patch("builtins.print"), clock.patched():
+            result = resident.verify("https://example.invalid", **HANDOFF)
+        final.assert_called_once()
+        self.assertGreaterEqual(len(sweeps), resident.HANDOFF_STABLE_SWEEPS)
+        self.assertGreaterEqual(clock.now - started, resident.HANDOFF_STABLE_SECONDS)
+        self.assertEqual(result["stable_sweeps"], len(sweeps))
+
+    def test_a_foreign_process_wins_over_a_previous_one_in_the_same_sweep(self):
+        def observe(base, path, expected, **kwargs):
+            if path.endswith("/db"):
+                raise RuntimeError("Unexpected resident process identity")
+            raise resident.PreviousResidentProcess("captured previous")
+
+        with patch.object(resident, "observe", side_effect=observe), patch("builtins.print"), \
+                FakeClock().patched():
+            with self.assertRaisesRegex(RuntimeError, "Unexpected resident process") as caught:
+                resident.verify("https://example.invalid", **HANDOFF)
+        self.assertIs(type(caught.exception), RuntimeError)
+
+    def test_unknown_errors_never_retry_and_known_previous_is_bounded_by_the_budget(self):
+        with patch.object(resident, "_stability_sweep", side_effect=RuntimeError("foreign identity")) as sweep, \
                 patch.object(resident.time, "sleep") as sleep:
             with self.assertRaisesRegex(RuntimeError, "foreign identity"):
-                resident.verify("https://example.invalid", **kwargs)
-        verify.assert_called_once()
+                resident.verify("https://example.invalid", **HANDOFF)
+        sweep.assert_called_once()
         sleep.assert_not_called()
-        with patch.object(resident, "_verify_once", side_effect=resident.PreviousResidentProcess()) as verify, \
-                patch.object(resident.time, "sleep"), patch("builtins.print"):
+        clock = FakeClock()
+        started = clock.now
+        with patch.object(resident, "_stability_sweep", side_effect=resident.PreviousResidentProcess()) as sweep, \
+                patch.object(resident, "_verify_once") as final, patch("builtins.print"), clock.patched():
             with self.assertRaisesRegex(RuntimeError, "did not finish propagating"):
-                resident.verify("https://example.invalid", **kwargs)
-        self.assertEqual(verify.call_count, 15)
+                resident.verify("https://example.invalid", **HANDOFF)
+        final.assert_not_called()
+        self.assertLessEqual(clock.now - started, resident.HANDOFF_BUDGET_SECONDS)
+        self.assertLessEqual(sweep.call_count, resident.HANDOFF_MAX_SWEEPS)
+
+    def test_a_late_previous_sighting_in_the_final_sweep_restarts_the_window(self):
+        clock = FakeClock()
+        finals = []
+
+        def final(*args, **kwargs):
+            finals.append(clock.now)
+            if len(finals) == 1:
+                raise resident.PreviousResidentProcess("captured previous")
+            return {"contracts": 25}
+
+        with patch.object(resident, "_stability_sweep"), \
+                patch.object(resident, "_verify_once", side_effect=final), \
+                patch("builtins.print"), clock.patched():
+            resident.verify("https://example.invalid", **HANDOFF)
+        self.assertEqual(len(finals), 2)
+        self.assertGreaterEqual(finals[1] - finals[0], resident.HANDOFF_STABLE_SECONDS)
 
     def test_publication_reads_use_the_remaining_original_budget(self):
         response = health_response(TARGET_SHA, TARGET_PROCESS)

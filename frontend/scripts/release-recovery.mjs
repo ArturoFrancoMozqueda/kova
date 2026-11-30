@@ -106,15 +106,16 @@ export async function recoverRelease({ phase, artifact: rawArtifact, provider, v
     throw new Error("Cloudflare frontend recovery requires readiness verification");
   }
   const restored = [];
+  const frontendRestore = phase === "promotion" || phase === "acceptance";
+  let fallbackError;
 
   try {
-    if (phase === "promotion" || phase === "acceptance") {
-      // Restore the old frontend first. The newly deployed backend must remain
-      // backward compatible during this short interval.
-      if (artifact.cloudflareVersion) {
-        await provider.restoreCloudflare(artifact.cloudflareVersion);
-        restored.push("cloudflare");
-      }
+    // Restore the public frontend first. The newly deployed backend must remain
+    // backward compatible during this short interval.
+    if (frontendRestore && artifact.cloudflareVersion) {
+      await provider.restoreCloudflare(artifact.cloudflareVersion);
+      restored.push("cloudflare");
+    } else if (frontendRestore) {
       await provider.restoreVercel(artifact.vercelDeployment, artifact.frontendUrl);
       restored.push("vercel");
     }
@@ -122,6 +123,19 @@ export async function recoverRelease({ phase, artifact: rawArtifact, provider, v
       await provider.restoreCloudflareBackend(artifact.cloudflareBackendVersions, artifact.cloudflareNativeContainer,
         ...(artifact.cloudflareNativeSlots === undefined ? [] : [artifact.cloudflareNativeSlots]));
       restored.push("cloudflare-backend");
+    }
+    if (restored.includes("cloudflare")) {
+      // Cloudflare serves the site, so Vercel is only the fallback. Repoint
+      // its production domain without `vercel rollback`: Hobby allows one
+      // rollback step, and on 2026-11-30 a second recovery of the same release
+      // was refused (402) before the API could be restored. A fallback failure
+      // is reported after the public release is restored and verified.
+      try {
+        await provider.restoreVercel(artifact.vercelDeployment, artifact.frontendUrl, { domainOnly: true });
+        restored.push("vercel");
+      } catch (error) {
+        fallbackError = error;
+      }
     }
     if (restored.includes("cloudflare")) {
       await provider.waitForPublicFrontend({ frontendUrl: artifact.frontendUrl,
@@ -143,6 +157,10 @@ export async function recoverRelease({ phase, artifact: rawArtifact, provider, v
         previousSha: failedSha ?? artifact.releaseSha,
         previousFrontendSha: failedSha ?? previousFrontendSha, verify })
       : await verify(publicInput);
+    if (fallbackError) {
+      const reason = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+      throw new Error(`public release restored and verified; Vercel fallback domain not restored: ${reason}`);
+    }
     return { phase, restored, releaseSha: artifact.releaseSha, verification };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -202,11 +220,13 @@ export function cliProvider({ globalConfig, run = runProviderCommand, env = proc
       waitForPublicBackend: backend.waitForPublicBackend } : {}),
     ...(cloudflare ? { restoreCloudflare: cloudflare.restore,
       waitForPublicFrontend: cloudflare.waitForPublicFrontend } : {}),
-    async restoreVercel(deployment, frontendUrl) {
+    // `domainOnly` repoints the production domain without `vercel rollback`,
+    // which Vercel Hobby limits to the immediately previous deployment.
+    async restoreVercel(deployment, frontendUrl, { domainOnly = false } = {}) {
       const hostname = productionHostname(frontendUrl);
       const authArgs = globalConfig ? ["--global-config", globalConfig]
         : ["--token", env.VERCEL_TOKEN];
-      await run(
+      if (!domainOnly) await run(
         npx.command,
         [
           ...npx.prefixArgs,

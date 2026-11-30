@@ -701,7 +701,7 @@ test("recovery waits for restored frontend then API using only captured and atte
       waitForPublicBackend: async input => { assertInverse(input); calls.push("api-ready"); },
     }, verify: async input => { assert.equal(input.sha, sha); calls.push("strict-verified"); },
   });
-  assert.deepEqual(calls, ["restore-frontend", "restore-alias", "restore-api", "frontend-ready", "api-ready", "strict-verified"]);
+  assert.deepEqual(calls, ["restore-frontend", "restore-api", "restore-alias", "frontend-ready", "api-ready", "strict-verified"]);
 });
 
 test("public proxy readiness failure blocks final acceptance and restores inverse readiness", async () => {
