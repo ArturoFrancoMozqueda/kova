@@ -42,5 +42,14 @@ export function isLate(card: PrepCard, alertMinutes: number, now: number): boole
 }
 
 export function cardTitle(card: PrepCard): string {
+  if (card.kind === "tab") return card.table_name ?? "Mesa";
   return card.kind === "sale" ? `#${card.number}` : card.folio ?? "Pedido";
+}
+
+/** The line under the title: what kind of work this is and for whom. */
+export function cardSubtitle(card: PrepCard, stationName: string | null): string {
+  if (card.kind === "tab") {
+    return [`Ronda ${card.round_number ?? 1}`, card.number ? `#${card.number}` : null, stationName].filter(Boolean).join(" · ");
+  }
+  return [card.kind === "customer_order" ? "Pedido" : null, card.customer_name, stationName].filter(Boolean).join(" · ") || "Mostrador";
 }

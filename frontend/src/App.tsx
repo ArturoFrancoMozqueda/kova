@@ -38,6 +38,7 @@ const CustomerOrderDetailView = lazy(() => import("./customerOrders/CustomerOrde
 const CustomerOrderFormView = lazy(() => import("./customerOrders/CustomerOrderFormView"));
 const CustomerOrderListView = lazy(() => import("./customerOrders/CustomerOrderListView"));
 const PrepQueueView = lazy(() => import("./prep/PrepQueueView"));
+const TablesView = lazy(() => import("./dining/TablesView"));
 const CouponsView = lazy(() => import("./coupons/CouponsView"));
 const OrderDetail = lazy(() => import("./orders/OrderDetail"));
 const OrderListView = lazy(() => import("./orders/OrderListView"));
@@ -162,6 +163,7 @@ export function AppRoutes() {
               <Route path="/inventory" element={<InventoryView />} />
               <Route path="/expenses" element={<ExpensesView />} />
               <Route path="/preparacion" element={<PrepQueueView />} />
+              <Route path="/mesas" element={<TablesView />} />
               <Route path="/cupones" element={<CouponsView />} />
               <Route path="/pedidos" element={<CustomerOrderListView />} />
               <Route path="/pedidos/nuevo" element={<CustomerOrderFormView />} />

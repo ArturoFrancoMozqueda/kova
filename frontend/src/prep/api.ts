@@ -7,8 +7,8 @@ export type PrepStation = { id: string; name: string; alert_minutes: number; pos
 export type PrepItem = { product_name: string; quantity: number; modifiers: string[]; note: string | null };
 
 export type PrepCard = {
-  /** sale: a counter sale's ticket; customer_order: a pedido shown with its own status. */
-  kind: "sale" | "customer_order";
+  /** sale: a counter sale's ticket; customer_order: a pedido with its own status; tab: a round of a table's tab. */
+  kind: "sale" | "customer_order" | "tab";
   id: string;
   station_id: string;
   status: PrepStatus;
@@ -17,6 +17,9 @@ export type PrepCard = {
   folio: string | null;
   customer_name: string | null;
   sale_order_id: string | null;
+  /** Tabs only; absent in responses from before tables existed. */
+  table_name?: string | null;
+  round_number?: number | null;
   payment_status: string | null;
   promised_at: string | null;
   received_at: string;

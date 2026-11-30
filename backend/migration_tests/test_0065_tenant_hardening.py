@@ -48,6 +48,11 @@ _RUNTIME_TABLE_PRIVILEGES = {
     "prep_tickets": {"SELECT", "INSERT"},
     "coupons": {"SELECT", "INSERT"},
     "coupon_redemptions": {"SELECT", "INSERT"},
+    # Tables and tabs change only through their workflow columns (ADR-047).
+    "dining_tables": {"SELECT", "INSERT"},
+    "open_tabs": {"SELECT", "INSERT"},
+    "open_tab_items": {"SELECT", "INSERT"},
+    "tab_prep_tickets": {"SELECT", "INSERT"},
     "modifier_option_consumptions": {"SELECT", "INSERT", "DELETE"},
     # Service cases add two private relations; only workflow columns are mutable.
     "service_cases": {"SELECT", "INSERT"},
@@ -200,6 +205,18 @@ _RUNTIME_UPDATE_COLUMNS = {
     "prep_stations": {"name", "alert_minutes", "position", "is_active", "updated_at"},
     "prep_daily_numbers": {"last_number"},
     "prep_tickets": {
+        "status", "version", "preparing_at", "ready_at", "delivered_at", "updated_by_user_id",
+        "updated_at",
+    },
+    "dining_tables": {"name", "position", "is_active", "updated_at"},
+    "open_tabs": {
+        "table_id", "status", "version", "closed_at", "closed_by_user_id", "sale_order_id",
+        "cancel_reason", "updated_at",
+    },
+    "open_tab_items": {
+        "round_number", "status", "removed_by_user_id", "removed_at", "remove_reason",
+    },
+    "tab_prep_tickets": {
         "status", "version", "preparing_at", "ready_at", "delivered_at", "updated_by_user_id",
         "updated_at",
     },
