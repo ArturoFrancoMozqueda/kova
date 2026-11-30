@@ -104,11 +104,14 @@ Riesgo abierto: en `backend-native / acceptance` (1/16 de CPU) el proceso tardó
 en responder `/health` en estos releases, contra un límite de 120 s; el primer intento del #410 lo
 rebasó al reiniciar sin cambio medible en el tiempo de import (~0.65 s local). Ajustar el límite o
 la CPU de esa prueba es decisión del dueño.
-Entrega E10 (primera parte), en revisión: mesas con cuenta abierta. Decisión del dueño (28 de
+Entrega E10 (primera parte): mesas con cuenta abierta. Decisión del dueño (28 de
 noviembre): E10 empieza por mesas, luego PIN rápido de cajero, variantes y reparto propio; mesas y
 PIN en todos los planes; lista simple de mesas sin plano; el PIN cambia de cajero sobre la sesión
 abierta ([ADR-047](adr/ADR-047-mesas-y-cuentas-abiertas.md),
-[contrato](../specs/dining/open_tabs.md)). Migración `0119_dining_tabs`. No está publicada.
+[contrato](../specs/dining/open_tabs.md)). Migración `0119_dining_tabs`. Publicada el 30 de
+noviembre con el [PR #415](https://github.com/ArturoFrancoMozqueda/kova/pull/415) y el
+[release 46441699312](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46441699312): API y
+frontend sirven `d4f575c1`. Falta su uso en un negocio real.
 
 ## En producción
 
