@@ -358,8 +358,17 @@ Corrección (scripts de release):
 - con Cloudflare sirviendo el sitio, la recuperación restaura el backend antes de Vercel y reasigna
   sólo su dominio, sin depender de un rollback limitado por el plan.
 
-Las pruebas reproducen las tres secuencias; la corrección todavía no se ha observado en un release
-real. `RECOVERY_BLOCKED` sigue siendo un incidente y no se reintenta sin verificar identidades.
+Las pruebas reproducen las tres secuencias. El
+[release 46500360701](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46500360701) del
+PR #419 (`5eef6dbe663abaf551db53e934b8c1b77eedc586`, que también publicó #420) fue el primero con la
+corrección.
+- Aceptó al primer intento, sin recuperación, a las 20:11:56 UTC del 30 de noviembre.
+- No necesitó reintentos de la API de Cloudflare.
+- La comprobación posterior confirmó el mismo SHA en API y sitio, y base y proxy en 200.
+
+Un release sin errores no ejercita los reintentos ni la nueva recuperación; eso queda cubierto por
+las pruebas hasta que un error transitorio real aparezca. `RECOVERY_BLOCKED` sigue siendo un
+incidente y no se reintenta sin verificar identidades.
 
 ### Recuperación verificada el 12 de noviembre de 2026
 
