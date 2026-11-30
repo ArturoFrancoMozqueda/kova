@@ -5,7 +5,8 @@ from datetime import UTC, datetime
 PACKAGE = "libssl3t64"
 VERSION = "3.5.9-1~deb13u1"
 SOURCE_SHA256 = "b038dfab5ee111242b7439e07c820d228519273e7fd1f514014b039e929aad9f"
-REVIEW_EXPIRES = datetime(2026, 12, 2, 3, 50, tzinfo=UTC)
+# Renewed weekly with evidence (ADR-049); see docs/audits/OPENSSL-QUIC.md.
+REVIEW_EXPIRES = datetime(2026, 12, 7, 18, 50, tzinfo=UTC)
 QUIC_ADVISORIES = {"CVE-2026-107494", "CVE-2026-124709"}
 
 PROBE = r'''
