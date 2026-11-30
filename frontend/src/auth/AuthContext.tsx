@@ -65,6 +65,10 @@ export type AuthState =
       featureFlags: FeatureFlags;
       sessionMode: "online" | "offline";
       commercialAccess?: CommercialAccess;
+      /** "pin": a quick cashier PIN session; administration asks for the password. */
+      authMethod?: "password" | "pin";
+      /** Set when this browser is enabled for the quick cashier switch. */
+      quickSwitchDevice?: { id: string; name: string } | null;
     };
 
 type AuthContextValue = {
@@ -290,11 +294,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       featureFlags: normalizeFeatureFlags(session.feature_flags),
       sessionMode: "online",
       commercialAccess,
+      authMethod: session.auth_method === "pin" ? "pin" : "password",
+      quickSwitchDevice: session.quick_switch_device ?? null,
     };
     const previous = stateRef.current;
     if (
       previous.status === "authenticated" &&
       (previous.tenantId !== session.tenant_id || previous.user.id !== session.user.id || previous.user.role !== session.user.role
+        || (previous.authMethod ?? "password") !== (session.auth_method === "pin" ? "pin" : "password")
         || commercialAccess?.allowed === false
         || commercialPlanIdentity(previous.commercialAccess) !== commercialPlanIdentity(commercialAccess))
     ) {
@@ -567,7 +574,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {/* Discard view snapshots and drafts between identities/permission roles.
           Connectivity and branding updates keep the same identity's work. */}
       <Fragment key={state.status === "authenticated"
-        ? JSON.stringify([state.tenantId, state.user.id, state.user.role])
+        ? JSON.stringify([state.tenantId, state.user.id, state.user.role, state.authMethod ?? "password"])
         : "anonymous"}>
         {children}
       </Fragment>

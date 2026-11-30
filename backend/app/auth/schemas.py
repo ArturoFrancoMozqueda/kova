@@ -99,6 +99,11 @@ class CommercialAccessResponse(BaseModel):
     limits: dict[str, int | None] = Field(default_factory=dict)
 
 
+class QuickSwitchDevice(BaseModel):
+    id: UUID
+    name: str
+
+
 class SessionProbeResponse(BaseModel):
     authenticated: bool
     user: UserResponse | None = None
@@ -106,6 +111,10 @@ class SessionProbeResponse(BaseModel):
     tenant_name: str | None = None
     feature_flags: dict[str, bool] | None = None
     commercial_access: CommercialAccessResponse | None = None
+    # "pin": opened with a quick cashier PIN, without administration (ADR-048).
+    auth_method: Literal["password", "pin"] | None = None
+    # This browser is a counter device enabled for the quick cashier switch.
+    quick_switch_device: QuickSwitchDevice | None = None
 
 
 class RefreshResponse(BaseModel):

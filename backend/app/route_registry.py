@@ -9,6 +9,9 @@ ROUTERS = (
     ('app.hardware.router', ('/api/v1/hardware',)),
     ('app.account_lifecycle.router', ('/api/v1/account', '/api/v1/export/account')),
     ('app.auth.router', ('/api/v1/auth',)),
+    ('app.quick_switch.router', (
+        '/api/v1/auth/pin', '/api/v1/auth/pin-devices', '/api/v1/employees',
+    )),
     ('app.automations.router', ('/api/v1/automations',)),
     ('app.crm.router', ('/api/v1/crm',)),
     ('app.crm.engagement_router', ('/api/v1/crm',)),

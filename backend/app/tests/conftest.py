@@ -42,6 +42,7 @@ import app.ops.models  # noqa: F401
 import app.orders.models  # noqa: F401
 import app.prep_queue.models  # noqa: F401
 import app.purchasing.models  # noqa: F401
+import app.quick_switch.models  # noqa: F401
 import app.rbac.models  # noqa: F401
 import app.recipes.models  # noqa: F401
 import app.reports  # noqa: F401
@@ -155,7 +156,7 @@ def _provision_kova_app() -> None:
                 "refund_payments recipes recipe_lines production_batches "
                 "customer_order_deposits customer_order_settings "
                 "prep_stations prep_daily_numbers prep_tickets coupons coupon_redemptions "
-                "dining_tables open_tabs open_tab_items tab_prep_tickets "
+                "dining_tables open_tabs open_tab_items tab_prep_tickets pos_devices "
                 "table_reservations table_reservation_history "
                 "loyalty_appearances booking_pages booking_services booking_service_resources booking_availability public_bookings booking_history "
                 "public_catalog_links "
@@ -257,6 +258,14 @@ def _provision_kova_app() -> None:
         conn.execute(text(
             "GRANT UPDATE (status, version, preparing_at, ready_at, delivered_at, "
             "updated_by_user_id, updated_at) ON tab_prep_tickets TO kova_app"
+        ))
+        conn.execute(text(
+            "GRANT UPDATE (last_used_at, revoked_at, revoked_by_user_id) ON pos_devices TO kova_app"
+        ))
+        conn.execute(text("GRANT SELECT, INSERT, DELETE ON staff_pins TO kova_app"))
+        conn.execute(text(
+            "GRANT UPDATE (display_name, pin_hash, failed_attempts, locked_until, updated_at) "
+            "ON staff_pins TO kova_app"
         ))
         conn.execute(text("GRANT UPDATE (fiscal_data) ON fiscal_issuer_profiles TO kova_app"))
         conn.execute(text(

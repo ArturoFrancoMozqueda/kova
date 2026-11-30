@@ -9,7 +9,7 @@ from app.auth.models import Membership, User, UserSession
 from app.auth.service import decode_access_token
 from app.db import get_db, set_tenant_context
 from app.observability.logging import set_request_context
-from app.rbac.permissions import Permission, has_permission
+from app.rbac.permissions import PASSWORD_ONLY, Permission, has_permission
 from app.shared.exceptions import forbidden, unauthorized
 
 
@@ -104,10 +104,19 @@ def require_permission(permission: Permission):
     def dependency(
         ctx: tuple[User, Membership, UserSession] = Depends(get_current_session),
     ) -> tuple[User, Membership, UserSession]:
-        _, membership, _ = ctx
+        _, membership, session = ctx
         if not has_permission(membership.role, permission):
             raise forbidden()
+        require_session_allows(session, permission)
         return ctx
 
     dependency.commercial_policy_permission = permission
     return dependency
+
+
+def require_session_allows(session: UserSession, permission: Permission) -> None:
+    """A PIN session cannot use administration permissions, whatever the role."""
+    if permission in PASSWORD_ONLY and session.auth_method == "pin":
+        from app.quick_switch.service import password_required
+
+        raise password_required()

@@ -288,7 +288,7 @@ def session_probe(
     db: Session = Depends(get_db),
 ):
     try:
-        user, membership, _ = get_current_session(request, db)
+        user, membership, session = get_current_session(request, db)
     except HTTPException as exc:
         if exc.status_code in {401, 403}:
             return SessionProbeResponse(authenticated=False)
@@ -302,6 +302,7 @@ def session_probe(
     me_response = service.get_me(db, user=user, membership=membership)
     from app.billing.access import get_billing_access_status
     from app.billing.plans import build_plan_snapshot
+    from app.quick_switch import service as quick_switch
 
     commercial = get_billing_access_status(db, tenant_id=membership.tenant_id)
     return SessionProbeResponse(
@@ -316,4 +317,9 @@ def session_probe(
             "valid_until": commercial.valid_until,
             **build_plan_snapshot(db, tenant_id=membership.tenant_id),
         },
+        auth_method="pin" if session.auth_method == "pin" else "password",
+        quick_switch_device=quick_switch.current_device(
+            db, tenant_id=membership.tenant_id,
+            token=request.cookies.get(quick_switch.DEVICE_COOKIE),
+        ),
     )

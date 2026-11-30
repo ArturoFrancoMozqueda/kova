@@ -3,7 +3,7 @@ import { BasicSalesReportView } from "@/reports/BasicSalesReportView";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { useAuth } from "@/auth/useAuth";
-import { BILLING_VIEW_PERMISSION, REPORTS_VIEW_ALL_PERMISSION, permissionsForRole } from "@/auth/permissions";
+import { BILLING_VIEW_PERMISSION, REPORTS_VIEW_ALL_PERMISSION, permissionsForSession } from "@/auth/permissions";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import {
   DEFAULT_TIMEZONE,
@@ -491,9 +491,9 @@ function AdvancedDashboardView() {
   const canManageBusiness = state.status === "authenticated"
     && (state.user.role === "owner" || state.user.role === "manager");
   const canViewBilling = state.status === "authenticated"
-    && permissionsForRole(state.user.role).has(BILLING_VIEW_PERMISSION);
+    && permissionsForSession(state.user.role, state.authMethod).has(BILLING_VIEW_PERMISSION);
   const canViewReports = state.status === "authenticated"
-    && permissionsForRole(state.user.role).has(REPORTS_VIEW_ALL_PERMISSION);
+    && permissionsForSession(state.user.role, state.authMethod).has(REPORTS_VIEW_ALL_PERMISSION);
   const canUseTaskActions = state.status === "authenticated" && state.sessionMode !== "offline";
   const tenantName = formatTenantName(state.status === "authenticated" ? state.tenantName : "");
   const identity = state.status === "authenticated" ? `${state.tenantId}:${state.user.id}:${state.user.role}:${state.sessionMode}` : null;

@@ -6613,6 +6613,60 @@
         "title": "DeletionStatusResponse",
         "type": "object"
       },
+      "DeviceEnable": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "DeviceEnable",
+        "type": "object"
+      },
+      "DeviceResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "DeviceResponse",
+        "type": "object"
+      },
       "DeviceSetup": {
         "additionalProperties": false,
         "properties": {
@@ -14526,6 +14580,76 @@
         "title": "PaymentResponse",
         "type": "object"
       },
+      "PinLogin": {
+        "additionalProperties": false,
+        "properties": {
+          "membership_id": {
+            "format": "uuid",
+            "title": "Membership Id",
+            "type": "string"
+          },
+          "pin": {
+            "maxLength": 12,
+            "minLength": 1,
+            "title": "Pin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id",
+          "pin"
+        ],
+        "title": "PinLogin",
+        "type": "object"
+      },
+      "PinSet": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Display Name",
+            "type": "string"
+          },
+          "pin": {
+            "maxLength": 6,
+            "minLength": 4,
+            "title": "Pin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pin",
+          "display_name"
+        ],
+        "title": "PinSet",
+        "type": "object"
+      },
+      "PinStatus": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "has_pin": {
+            "title": "Has Pin",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "has_pin",
+          "display_name"
+        ],
+        "title": "PinStatus",
+        "type": "object"
+      },
       "PlanLimitsResponse": {
         "properties": {
           "branches": {
@@ -17494,6 +17618,25 @@
         "title": "QueueResponse",
         "type": "object"
       },
+      "QuickSwitchDevice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "QuickSwitchDevice",
+        "type": "object"
+      },
       "QuoteAccept": {
         "additionalProperties": false,
         "properties": {
@@ -20398,6 +20541,21 @@
       },
       "SessionProbeResponse": {
         "properties": {
+          "auth_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "password",
+                  "pin"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Method"
+          },
           "authenticated": {
             "title": "Authenticated",
             "type": "boolean"
@@ -20425,6 +20583,16 @@
               }
             ],
             "title": "Feature Flags"
+          },
+          "quick_switch_device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuickSwitchDevice"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tenant_id": {
             "anyOf": [
@@ -21592,6 +21760,61 @@
           "is_active"
         ],
         "title": "SupplierResponse",
+        "type": "object"
+      },
+      "SwitchPeople": {
+        "properties": {
+          "device_name": {
+            "title": "Device Name",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchPerson"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "tenant_name": {
+            "title": "Tenant Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_name",
+          "device_name",
+          "people"
+        ],
+        "title": "SwitchPeople",
+        "type": "object"
+      },
+      "SwitchPerson": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "locked": {
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "membership_id": {
+            "format": "uuid",
+            "title": "Membership Id",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id",
+          "display_name",
+          "role",
+          "locked"
+        ],
+        "title": "SwitchPerson",
         "type": "object"
       },
       "TabCancel": {
@@ -27597,6 +27820,238 @@
         ]
       }
     },
+    "/api/v1/auth/pin": {
+      "delete": {
+        "operationId": "clear_my_pin_api_v1_auth_pin_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Clear My Pin",
+        "tags": [
+          "quick-switch"
+        ]
+      },
+      "get": {
+        "operationId": "my_pin_api_v1_auth_pin_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Pin",
+        "tags": [
+          "quick-switch"
+        ]
+      },
+      "put": {
+        "operationId": "set_my_pin_api_v1_auth_pin_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set My Pin",
+        "tags": [
+          "quick-switch"
+        ]
+      }
+    },
+    "/api/v1/auth/pin-devices": {
+      "get": {
+        "operationId": "list_devices_api_v1_auth_pin_devices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeviceResponse"
+                  },
+                  "title": "Response List Devices Api V1 Auth Pin Devices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Devices",
+        "tags": [
+          "quick-switch"
+        ]
+      },
+      "post": {
+        "operationId": "enable_device_api_v1_auth_pin_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceEnable"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enable Device",
+        "tags": [
+          "quick-switch"
+        ]
+      }
+    },
+    "/api/v1/auth/pin-devices/{device_id}/revoke": {
+      "post": {
+        "operationId": "revoke_device_api_v1_auth_pin_devices__device_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Device",
+        "tags": [
+          "quick-switch"
+        ]
+      }
+    },
+    "/api/v1/auth/pin/login": {
+      "post": {
+        "operationId": "pin_login_api_v1_auth_pin_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pin Login",
+        "tags": [
+          "quick-switch"
+        ]
+      }
+    },
+    "/api/v1/auth/pin/people": {
+      "get": {
+        "operationId": "switch_people_api_v1_auth_pin_people_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchPeople"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Switch People",
+        "tags": [
+          "quick-switch"
+        ]
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "operationId": "refresh_api_v1_auth_refresh_post",
@@ -32733,6 +33188,32 @@
         ]
       }
     },
+    "/api/v1/employees/pins": {
+      "get": {
+        "operationId": "members_with_pin_api_v1_employees_pins_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "title": "Response Members With Pin Api V1 Employees Pins Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Members With Pin",
+        "tags": [
+          "quick-switch"
+        ]
+      }
+    },
     "/api/v1/employees/{membership_id}": {
       "delete": {
         "operationId": "deactivate_employee_api_v1_employees__membership_id__delete",
@@ -32819,6 +33300,42 @@
         "summary": "Update Employee Branch",
         "tags": [
           "employees"
+        ]
+      }
+    },
+    "/api/v1/employees/{membership_id}/pin": {
+      "delete": {
+        "operationId": "clear_member_pin_api_v1_employees__membership_id__pin_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "membership_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Membership Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Clear Member Pin",
+        "tags": [
+          "quick-switch"
         ]
       }
     },

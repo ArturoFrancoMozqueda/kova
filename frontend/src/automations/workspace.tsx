@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { useAuth } from "@/auth/useAuth";
-import { permissionsForRole } from "@/auth/permissions";
+import { permissionsForSession } from "@/auth/permissions";
 import { getActiveBranchId } from "@/branches/activeBranch";
 import { ViewPermissionDenied } from "@/components/ui/view-states";
 import { ViewHeader } from "@/components/ui/view-header";
@@ -34,7 +34,7 @@ export function OperationsSession({
   const { state } = useAuth();
   const allowed = state.status === "authenticated" && (
     permission
-      ? permissionsForRole(state.user.role).has(permission)
+      ? permissionsForSession(state.user.role, state.authMethod).has(permission)
       : ["owner", "manager"].includes(state.user.role)
   );
   if (state.status !== "authenticated" || !allowed) {

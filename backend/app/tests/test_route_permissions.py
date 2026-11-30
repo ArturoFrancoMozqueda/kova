@@ -33,6 +33,11 @@ ALLOWLIST: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/auth/logout-all"): _AUTH,
     ("POST", "/api/v1/auth/password-reset/request"): _AUTH,
     ("POST", "/api/v1/auth/password-reset/confirm"): _AUTH,
+    # Quick cashier switch (ADR-048): a member sets or clears only their own PIN, from a
+    # password session; the PIN login is pre-session and needs an enabled device cookie.
+    ("PUT", "/api/v1/auth/pin"): _AUTH,
+    ("DELETE", "/api/v1/auth/pin"): _AUTH,
+    ("POST", "/api/v1/auth/pin/login"): _AUTH,
     ("POST", "/api/v1/employees/invitations/accept"): (
         "invitee has no session yet; authorized by the single-use invitation token"
     ),

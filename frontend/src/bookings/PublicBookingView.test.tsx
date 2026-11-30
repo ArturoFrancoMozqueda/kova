@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import PublicBookingView from "./PublicBookingView";
 import { addDays, dateKey } from "./DatePicker";
 const fetchMock = vi.fn<typeof fetch>();
@@ -9,6 +9,11 @@ const json = (body: unknown, status = 200) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+// "Today + 2" must stay in the month the date picker opens on; at a month's end it
+// would fall on a page the test never shows. Only the clock is fixed, not the timers.
+vi.useFakeTimers({ toFake: ["Date"] });
+vi.setSystemTime(new Date("2026-11-11T18:00:00Z"));
+afterAll(() => vi.useRealTimers());
 const day = addDays(dateKey(new Date()), 2);
 const slot = {
   starts_at: `${day}T15:00:00+00:00`,

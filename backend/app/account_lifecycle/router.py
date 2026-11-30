@@ -34,12 +34,15 @@ def _internal_key_valid(provided: str | None) -> bool:
 def _owner_context(
     ctx: tuple[User, Membership, UserSession] = Depends(get_current_session),
 ) -> tuple[User, Membership, UserSession]:
-    _, membership, _ = ctx
+    _, membership, session = ctx
     if not (
         has_permission(membership.role, Permission.USERS_MANAGE)
         and has_permission(membership.role, Permission.BILLING_MANAGE)
     ):
         raise forbidden()
+    from app.shared.dependencies import require_session_allows
+
+    require_session_allows(session, Permission.USERS_MANAGE)
     return ctx
 
 

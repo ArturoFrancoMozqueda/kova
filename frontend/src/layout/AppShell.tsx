@@ -2,7 +2,9 @@ import { hasPlanFeature } from "@/billing/entitlements";
 import { BranchSelector } from "@/branches/BranchSelector";
 import { AssistantCompanion } from "@/assistant/AssistantCompanion";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { QUICK_SWITCH_IDLE_MINUTES } from "@/auth/quickSwitch";
+import { useIdleLock } from "@/auth/useIdleLock";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { copy } from "@/i18n/messages";
 import { useAuth } from "@/auth/useAuth";
 import { useFeature } from "@/auth/useFeature";
@@ -92,6 +94,10 @@ export default function AppShell() {
       toast(copy.auth.offlineLogoutStorageError, "error");
     }
   };
+  // On a counter device with the quick cashier switch, signing out returns to
+  // "¿Quién vende?" and the device locks itself after a while without use.
+  const quickSwitch = state.status === "authenticated" && Boolean(state.quickSwitchDevice);
+  useIdleLock(quickSwitch, QUICK_SWITCH_IDLE_MINUTES, () => void handleLogout());
 
   const toggleSidebarCollapsed = () => {
     setSidebarCollapsed((prev) => {
@@ -175,6 +181,9 @@ export default function AppShell() {
     [CUSTOMER_ORDER_VIEW_PERMISSION]: usePermission(CUSTOMER_ORDER_VIEW_PERMISSION),
     [APPOINTMENTS_OPERATE_PERMISSION]: usePermission(APPOINTMENTS_OPERATE_PERMISSION),
   };
+  // A quick cashier PIN session never reaches administration (ADR-048).
+  const pinSession = state.status === "authenticated" && state.authMethod === "pin";
+  const PASSWORD_ONLY_PATHS = new Set(["/settings", "/settings/billing", "/settings/integrations", "/settings/public-catalog"]);
   const filteredNavItems = visibleNavItems({
     role: userRole,
     can: (permission) => sessionPermissions[permission] === true,
@@ -184,7 +193,7 @@ export default function AppShell() {
     advancedReports,
     marginReportsEnabled,
     customerOrdersEnabled,
-  });
+  }).filter((item) => !pinSession || !PASSWORD_ONLY_PATHS.has(item.to));
   const operationNavItems = ["/register", "/dashboard", "/operations-queue", "/customers", "/orders", "/shifts", "/pedidos", "/appointments"]
     .flatMap(path => filteredNavItems.filter(item => item.to === path && item.group === "operation"));
   const businessNavItems = filteredNavItems.filter((item) => item.group === "business");
@@ -449,12 +458,16 @@ export default function AppShell() {
             )}
           >
             <p data-capture-email className="text-xs text-sidebar-muted truncate">{userEmail}</p>
-            <p className="text-[10px] text-sidebar-muted">{roleLabel(userRole)}</p>
+            <p className="text-[10px] text-sidebar-muted">
+              <span>{roleLabel(userRole)}</span>
+              <span aria-hidden="true"> · </span>
+              <Link to="/cambio-rapido" className="underline-offset-2 hover:text-sidebar-foreground hover:underline">Tu PIN</Link>
+            </p>
           </div>
         </div>
         <button
           onClick={() => void handleLogout()}
-          title={sidebarCompact ? copy.register.logout : undefined}
+          title={sidebarCompact ? (quickSwitch ? copy.auth.switchCashier : copy.register.logout) : undefined}
           className={cn(
             "relative flex min-h-10 w-full items-center justify-start rounded-kova-md border border-sidebar-border bg-sidebar-accent/30 px-3 py-2 text-sm font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
             sidebarCompact && "px-2",
@@ -469,7 +482,7 @@ export default function AppShell() {
               sidebarCompact ? "pointer-events-none translate-x-1 opacity-0" : "translate-x-0 opacity-100",
             )}
           >
-            {copy.register.logout}
+            {quickSwitch ? copy.auth.switchCashier : copy.register.logout}
           </span>
         </button>
       </div>

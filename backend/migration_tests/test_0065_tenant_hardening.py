@@ -53,6 +53,9 @@ _RUNTIME_TABLE_PRIVILEGES = {
     "open_tabs": {"SELECT", "INSERT"},
     "open_tab_items": {"SELECT", "INSERT"},
     "tab_prep_tickets": {"SELECT", "INSERT"},
+    # Quick cashier switch: a PIN can be deleted; devices are revoked, never deleted.
+    "pos_devices": {"SELECT", "INSERT"},
+    "staff_pins": {"SELECT", "INSERT", "DELETE"},
     "modifier_option_consumptions": {"SELECT", "INSERT", "DELETE"},
     # Service cases add two private relations; only workflow columns are mutable.
     "service_cases": {"SELECT", "INSERT"},
@@ -220,6 +223,8 @@ _RUNTIME_UPDATE_COLUMNS = {
         "status", "version", "preparing_at", "ready_at", "delivered_at", "updated_by_user_id",
         "updated_at",
     },
+    "pos_devices": {"last_used_at", "revoked_at", "revoked_by_user_id"},
+    "staff_pins": {"display_name", "pin_hash", "failed_attempts", "locked_until", "updated_at"},
     "customer_order_settings": {
         "deposit_minimum_percent", "cancelled_deposit_policy", "updated_by_user_id", "updated_at",
     },

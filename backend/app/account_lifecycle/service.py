@@ -694,6 +694,9 @@ _NON_EXPORTABLE_TENANT_TABLES = frozenset(
         "idempotency_keys",
         "ops_notes",
         "sessions",
+        # Quick cashier switch: device tokens and PIN hashes are credentials (ADR-048).
+        "pos_devices",
+        "staff_pins",
         "telemetry_events",
         "webhook_events",
     }
@@ -818,6 +821,8 @@ _TENANT_DELETE_ORDER = (
     "idempotency_keys",
     "telemetry_events",
     "sessions",
+    "staff_pins",
+    "pos_devices",
     "memberships",
     "audit_logs",
     "webhook_events",

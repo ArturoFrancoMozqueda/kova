@@ -45,6 +45,7 @@ beforeEach(() => {
   auth.state.user.id = "user-a";
   auth.state.user.role = "owner";
   auth.state.sessionMode = "online";
+  Object.assign(auth.state, { authMethod: undefined, quickSwitchDevice: undefined });
   deniedPermissions.clear();
   features.customer_orders = false;
   features.margin_reports = false;
@@ -274,6 +275,23 @@ describe("simple task navigation and complete discovery", () => {
     expect(window.localStorage.getItem("kova-sidebar-collapsed")).toBe("0");
     expect(nav.getByRole("link", { name: "Compras y proveedores" })).toBeVisible();
     expect(screen.getByLabelText("Ruta actual")).toHaveTextContent("/register");
+    await act(async () => {});
+  });
+
+  it("hides administration in a PIN session and offers to switch cashier on the device", async () => {
+    Object.assign(auth.state, { authMethod: "pin", quickSwitchDevice: { id: "d1", name: "Caja mostrador" } });
+    host();
+    const nav = navigation();
+    for (const name of ["Menú y ventas", "Clientes y atención", "Productos y operación", "Análisis y finanzas", "Configuración"]) {
+      const group = nav.queryByRole("button", { name });
+      if (group) fireEvent.click(group);
+    }
+    const paths = nav.getAllByRole("link").map(link => link.getAttribute("href"));
+    expect(paths).not.toContain("/settings");
+    expect(paths).not.toContain("/settings/billing");
+    expect(paths).toContain("/register");
+    expect(screen.getByRole("button", { name: /Cambiar de cajero/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Tu PIN" })).toHaveAttribute("href", "/cambio-rapido");
     await act(async () => {});
   });
 

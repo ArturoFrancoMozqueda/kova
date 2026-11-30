@@ -459,6 +459,12 @@ def refresh_session(db: Session, *, refresh_token: str) -> tuple[str, str]:
     absolute_deadline = session.created_at.replace(tzinfo=UTC) + timedelta(
         seconds=settings.refresh_token_absolute_ttl_seconds
     )
+    if session.auth_method == "pin":
+        # A PIN session lives one working day at most (ADR-048).
+        from app.quick_switch.service import PIN_SESSION_TTL
+
+        absolute_deadline = min(absolute_deadline,
+                                session.created_at.replace(tzinfo=UTC) + PIN_SESSION_TTL)
     if now >= absolute_deadline:
         repo.revoke_session(db, session)
         db.commit()
