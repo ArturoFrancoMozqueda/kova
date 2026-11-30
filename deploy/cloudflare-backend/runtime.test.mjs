@@ -346,6 +346,10 @@ describe("existing API inside Python Durable Objects", () => {
             "advanced_reports", "loyalty", "customer_orders", "quotes"],
           limits: { product_image_bytes: null, branches: null },
         },
+        // Quick cashier switch (ADR-048): a password session on a browser that is not a
+        // counter device.
+        auth_method: "password",
+        quick_switch_device: null,
       });
       expect(Date.parse(current.commercial_access.valid_until)).toBeGreaterThan(Date.now());
     }
