@@ -131,6 +131,38 @@ unos 30 segundos después de uno. Procesos ajenos, SHA inesperados, errores de c
 o latencia siguen fallando de inmediato, aunque el mismo barrido también vea el proceso anterior.
 Sin cambio de proceso, basta un barrido completo como antes.
 
+### Llamadas a la API de Cloudflare
+
+Captura, preparación, publicación y recuperación usan el CLI `cf` fijado en `1.0.0-beta.18`
+(`deploy/cloudflare*/package.json`). Es una beta que construye su cliente de API sin reintentos
+(`maxRetries: 0`). Según la revisión del 30 de noviembre, `1.0.0-rc.7` tampoco reintenta y renombra
+opciones, así que actualizarlo no lo resuelve. Por eso
+`runProviderCommand` (`frontend/scripts/release-recovery.mjs`) repite los comandos `cf` según
+`frontend/scripts/cloudflare-cli-retry.mjs`:
+
+- **Clasificación:** el stderr de `cf` se sigue mostrando completo en el log del job. Sólo se
+  conserva en memoria la cola necesaria para clasificar el fallo; nunca se guarda ni se incluye en
+  el error. Las clases son:
+  - `throttle`: código 971 o HTTP 429;
+  - `server`: código 10500, HTTP 5xx o "internal server error";
+  - `network`: reset, timeout o socket.
+- **Lecturas** (`list`, `get` y cualquier `--dry-run`): se repiten ante cualquier clase.
+- **Mutaciones** (todo lo demás, incluidos comandos no reconocidos): se repiten sólo ante
+  `throttle`, porque Cloudflare rechazó la solicitud sin aplicarla. Un 5xx o un fallo de red en una
+  mutación puede haberse aplicado, así que falla hacia la recuperación por fase.
+- **Límites:** hasta 5 intentos dentro de 2 minutos, con espera exponencial de 3, 6, 12 y 24
+  segundos y jitter (entre la mitad y el total de cada paso). Si el error reporta una espera, se
+  respeta. Cada reintento registra `cloudflare_cli_retry` con clase, intento y espera.
+- **Identidad:** un reintento repite exactamente el mismo comando. Los llamadores conservan todas
+  sus comprobaciones de versión, SHA y proceso.
+
+El sondeo de metadatos del bootstrap de ADR-030 consulta cada 3 segundos en lugar de cada uno.
+
+El [release 46490679620](https://github.com/ArturoFrancoMozqueda/kova/actions/runs/46490679620)
+(30 de noviembre) falló dos veces antes de cambiar producción por errores transitorios de un solo
+intento: 971/429 al capturar `kova-frontend` y 10500/500 al inspeccionar `kova-api-green` en la
+preparación. Producción siguió en `e6d83084`.
+
 ## Recuperación automática
 
 Si algo falla después de empezar a modificar producción, `release-recovery.mjs` restaura según la

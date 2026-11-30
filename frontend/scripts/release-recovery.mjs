@@ -7,6 +7,8 @@ import { cloudflareProvider, validateCloudflareVersion } from "./cloudflare-prov
 import { cloudflareBackendProvider, validateBackendVersions } from "./cloudflare-backend-provider.mjs";
 import { validateNativeContainerSnapshot } from "./cloudflare-container-provider.mjs";
 import { validateNativeSlots } from "./native-blue-green-provider.mjs";
+import { annotateCloudflareFailure, isCloudflareCli, runCloudflareWithRetry,
+  STDERR_TAIL_BYTES } from "./cloudflare-cli-retry.mjs";
 
 const RECOVERY_PHASES = new Set(["candidate", "promotion", "acceptance"]);
 const FULL_SHA = /^[0-9a-f]{40}$/i;
@@ -187,23 +189,40 @@ export function resolveNpxCommand({
   return { command: execPath, prefixArgs: [cliPath] };
 }
 
-export function runProviderCommand(command, args, options = {}) {
-  const { label = command, capture = false, ...spawnOptions } = options;
+function runProviderCommandOnce(command, args, { label, capture, cloudflare, spawnOptions }) {
   return new Promise((resolve, reject) => {
     let output = "";
-    const child = spawn(command, args, {
-      stdio: capture ? ["ignore", "pipe", "inherit"] : "inherit",
-      shell: false, ...spawnOptions,
-    });
+    let stderrTail = "";
+    // Cloudflare stderr is still streamed to the job log unchanged; a bounded
+    // in-memory tail is kept only to classify transient API failures.
+    const stdio = cloudflare ? [capture ? "ignore" : "inherit", capture ? "pipe" : "inherit", "pipe"]
+      : capture ? ["ignore", "pipe", "inherit"] : "inherit";
+    const child = spawn(command, args, { stdio, shell: false, ...spawnOptions });
     if (capture) child.stdout.on("data", (chunk) => { output += chunk; });
+    if (cloudflare) {
+      child.stderr.on("data", (chunk) => {
+        process.stderr.write(chunk);
+        stderrTail = (stderrTail + chunk).slice(-STDERR_TAIL_BYTES);
+      });
+    }
     child.once("error", (error) =>
       reject(new Error(`${label} could not start: ${error.code ?? error.message}`)),
     );
-    child.once("exit", (code) => {
+    child.once("close", (code) => {
       if (code === 0) resolve(output.trim());
-      else reject(new Error(`${label} exited with code ${code ?? "unknown"}`));
+      else {
+        const error = new Error(`${label} exited with code ${code ?? "unknown"}`);
+        reject(cloudflare ? annotateCloudflareFailure(error, stderrTail) : error);
+      }
     });
   });
+}
+
+export function runProviderCommand(command, args, options = {}) {
+  const { label = command, capture = false, retry = {}, ...spawnOptions } = options;
+  const cloudflare = isCloudflareCli(args);
+  const once = () => runProviderCommandOnce(command, args, { label, capture, cloudflare, spawnOptions });
+  return cloudflare ? runCloudflareWithRetry(once, args.slice(1), { label, ...retry }) : once();
 }
 
 export function cliProvider({ globalConfig, run = runProviderCommand, env = process.env,

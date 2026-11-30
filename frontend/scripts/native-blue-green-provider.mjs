@@ -285,7 +285,8 @@ export function nativeBlueGreenProvider({ run, env, fetcher = globalThis.fetch,
         if (text(current, "KOVA_BUILD_SHA") !== artifact.releaseSha) {
           throw new Error("Legacy API metadata changed during private settings bootstrap");
         }
-        await wait(1000);
+        // Each poll is two Cloudflare API reads; keep shared-runner throttling (971) unlikely.
+        await wait(3000);
       }
       if (!installed) throw new Error("Private settings bootstrap did not propagate");
       const after = await health();
