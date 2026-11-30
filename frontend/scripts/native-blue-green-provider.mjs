@@ -171,6 +171,22 @@ export function nativeBlueGreenProvider({ run, env, fetcher = globalThis.fetch,
     return { sha: body.release_sha, process: response.headers.get("x-kova-process-id"),
       replaceable: body.replaceable, db: body.db, offerVerified: body.offer_verified };
   };
+  // Only for a staged slot that already holds `sha`: its current process,
+  // which must never count as the new image. A slot that does not answer
+  // within the bound leaves today's strict acceptance as the only guard.
+  const samePublicationProcess = async (sha, deadline) => {
+    while (now() < deadline) {
+      let probe;
+      try { probe = await health(true, deadline); } catch (error) {
+        if (!retryableTransport(error)) throw error;
+      }
+      if (probe && probe.sha !== sha) throw new Error("Inactive slot returned an uncaptured release identity");
+      if (probe) return probe.process;
+      await wait(1000);
+    }
+    console.log(JSON.stringify({ event: "native_same_sha_slot_process_unidentified" }));
+    return undefined;
+  };
   const buildGateway = async commandEnv => {
     await run(process.execPath, [path.join(directory, "build-gateway.mjs")],
       { cwd: directory, env: commandEnv, label: "Build exact native gateway routing" });
@@ -269,7 +285,8 @@ export function nativeBlueGreenProvider({ run, env, fetcher = globalThis.fetch,
         if (text(current, "KOVA_BUILD_SHA") !== artifact.releaseSha) {
           throw new Error("Legacy API metadata changed during private settings bootstrap");
         }
-        await wait(1000);
+        // Each poll is two Cloudflare API reads; keep shared-runner throttling (971) unlikely.
+        await wait(3000);
       }
       if (!installed) throw new Error("Private settings bootstrap did not propagate");
       const after = await health();
@@ -298,6 +315,7 @@ export function nativeBlueGreenProvider({ run, env, fetcher = globalThis.fetch,
     async publish(sha, previousSha, rawSnapshot) {
       const snapshot = validateNativeSlots(rawSnapshot);
       let target = nextSlot(snapshot.activeSlot);
+      let staleProcess;
       const baseline = await health();
       if (baseline?.sha !== previousSha || baseline.process !== snapshot.activeProcessId
           || previousSha !== snapshot.activeReleaseSha
@@ -360,6 +378,14 @@ export function nativeBlueGreenProvider({ run, env, fetcher = globalThis.fetch,
           throw new Error("Inactive API did not finish draining; serving API preserved"
             + (lastFailure ? ` (last: ${lastFailure})` : ""));
         }
+        if (snapshot.slots[target]?.releaseSha === sha) {
+          // Retrying the same commit reuses a slot whose existing process
+          // already reports this SHA, database and offer. On 2026-11-30 that
+          // process answered right after the new image was deployed, was
+          // accepted, and was replaced during acceptance. Learn it now so it can
+          // never prove readiness of the new image. It is never trusted as such.
+          staleProcess = await samePublicationProcess(sha, now() + 60_000);
+        }
       }
       const artifactEnv = { ...stagingEnv };
       delete artifactEnv.SUPABASE_DB_URL;
@@ -383,7 +409,9 @@ export function nativeBlueGreenProvider({ run, env, fetcher = globalThis.fetch,
         if (probe && probe.sha !== sha && probe.sha !== snapshot.slots[target]?.releaseSha) {
           throw new Error("Candidate returned an uncaptured release identity");
         }
-        if (probe?.sha === sha && probe.db === "reachable" && probe.offerVerified === true) {
+        if (probe?.sha === sha && staleProcess !== undefined && probe.process === staleProcess) {
+          lastFailure = "candidate=previous_publication_process";
+        } else if (probe?.sha === sha && probe.db === "reachable" && probe.offerVerified === true) {
           readyProcess = probe.process; break;
         }
         await wait(1000);

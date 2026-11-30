@@ -38,7 +38,8 @@ test("the disposable recovery fixture imports with its staged scripts and no Clo
     // isolated import check without a Cloudflare installation.
     const staged = ["release-recovery.mjs", "verify-deployment.mjs", "cloudflare-provider.mjs",
       "cloudflare-backend-provider.mjs", "cloudflare-native-readiness.mjs", "cloudflare-container-provider.mjs",
-      "readiness-fetch.mjs", "native-blue-green-provider.mjs", "native-slots.mjs"];
+      "readiness-fetch.mjs", "native-blue-green-provider.mjs", "native-slots.mjs",
+      "cloudflare-cli-retry.mjs"];
     for (const file of staged) {
       fs.copyFileSync(fileURLToPath(new URL(file, import.meta.url)), path.join(directory, file));
     }
@@ -231,4 +232,70 @@ test("public recovery revalidates a regressing attempted frontend without candid
   assert.equal(result.verification.commit, artifact.releaseSha);
   assert.equal(attempts, 2);
   assert.deepEqual(deadlines, [deadlines[0], deadlines[0]]);
+});
+
+function cloudflareFakes({ vercel }) {
+  const calls = [];
+  return {
+    calls,
+    artifact: { ...artifact, cloudflareVersion: "dcad4869-ba1d-43d4-865b-66349697bd7c" },
+    provider: {
+      async restoreCloudflare() { calls.push("cloudflare"); },
+      async restoreVercel(deployment, frontendUrl, options) {
+        assert.equal(deployment, artifact.vercelDeployment);
+        assert.equal(frontendUrl, artifact.frontendUrl);
+        calls.push(["vercel", options]);
+        return vercel(options);
+      },
+      async restoreCloudflareBackend() { calls.push("cloudflare-backend"); },
+      async waitForPublicFrontend() { calls.push("frontend-ready"); },
+      async waitForPublicBackend() { calls.push("api-ready"); },
+    },
+    async verify(input) { calls.push(["verify", input.sha]); return { commit: input.sha }; },
+  };
+}
+
+test("a second recovery in one release restores the API without a plan-limited Vercel rollback", async () => {
+  // Release 46463828421 attempt 2: Cloudflare served the site, Vercel Hobby
+  // refused a second rollback (402) and recovery stopped before the API.
+  const fake = cloudflareFakes({ vercel: options => {
+    if (!options?.domainOnly) throw new Error("Vercel restore exited with code 1");
+  } });
+  const result = await recoverRelease({ phase: "acceptance", artifact: fake.artifact,
+    failedSha: "f".repeat(40), provider: fake.provider, verify: fake.verify });
+  assert.deepEqual(result.restored, ["cloudflare", "cloudflare-backend", "vercel"]);
+  assert.deepEqual(fake.calls, ["cloudflare", "cloudflare-backend", ["vercel", { domainOnly: true }],
+    "frontend-ready", "api-ready", ["verify", artifact.releaseSha]]);
+});
+
+test("a Vercel fallback failure still restores and verifies the public release before blocking", async () => {
+  const fake = cloudflareFakes({ vercel: () => { throw new Error("fake Vercel failure"); } });
+  await assert.rejects(recoverRelease({ phase: "promotion", artifact: fake.artifact,
+    failedSha: "f".repeat(40), provider: fake.provider, verify: fake.verify }),
+  /^Error: RECOVERY_BLOCKED \(promotion; restored=cloudflare,cloudflare-backend\): public release restored and verified; Vercel fallback domain not restored: fake Vercel failure$/);
+  assert.deepEqual(fake.calls.slice(-4), [["vercel", { domainOnly: true }], "frontend-ready", "api-ready",
+    ["verify", artifact.releaseSha]]);
+});
+
+test("an unchanged backend is not restored while the Vercel domain still follows the public frontend", async () => {
+  const fake = cloudflareFakes({ vercel: () => {} });
+  const result = await recoverRelease({ phase: "acceptance", artifact: fake.artifact, backendChanged: false,
+    failedSha: "f".repeat(40), provider: fake.provider, verify: fake.verify });
+  assert.deepEqual(result.restored, ["cloudflare", "vercel"]);
+  assert.equal(fake.calls.includes("cloudflare-backend"), false);
+});
+
+test("domain-only Vercel restore repoints the production domain without rollback or token argv", async () => {
+  const calls = [];
+  const provider = cliProvider({
+    globalConfig: "/test/private-auth",
+    env: { VERCEL_TOKEN: "test-only-token", KOVA_CLOUDFLARE_BACKEND: "1", CLOUDFLARE_API_TOKEN: "test-only-cf", CLOUDFLARE_ACCOUNT_ID: "test-account" },
+    run: async (_command, args) => { calls.push(args); },
+  });
+  await provider.restoreVercel(artifact.vercelDeployment, artifact.frontendUrl, { domainOnly: true });
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].slice(2, 7), ["alias", "set", artifact.vercelDeployment,
+    "kovasuite.example", "--global-config"]);
+  assert.equal(calls.flat().includes("rollback"), false);
+  assert.equal(calls.flat().includes("test-only-token"), false);
 });

@@ -188,59 +188,120 @@ test("rollback after promotion returns to the original process without restoring
   assert.equal(fixture.state.events.some(event => event.kind === "restore" && event.worker !== "kova-backend-gateway"), false);
 });
 
+// The reused slot already runs `staleProcess` at the release SHA (a retry of
+// the same commit). Only a process that appears after its new image is
+// published may prove readiness; `staleAnswers` models the old process still
+// answering for that many probes after the deploy, as in release 46463828421.
+async function sameShaReuse({ active, staleAnswers = 0, staleForever = false, unidentified = false,
+  staleSha = previous }) {
+  const candidate = active === "green" ? "blue" : "green";
+  const processIds = { [active]: "a".repeat(32), [candidate]: "b".repeat(32) };
+  const staleProcess = "c".repeat(32);
+  const record = slot => ({ workerVersion: version, applicationId: version, namespaceId: "f".repeat(32),
+    image: `registry.cloudflare.com/47d850c847503be3597dc7165cfea177/kova-api-${slot}:${previous.slice(0, 12)}`,
+    releaseSha: previous });
+  const snapshot = { ...baseline(), activeSlot: active, slots: { blue: record("blue"), green: record("green") } };
+  let route = active, staged, clock = 1_000_000, drainChecks = 0, drained = false, published = false, publication;
+  const candidateProbes = { before: 0, after: 0 };
+  const fetcher = async url => {
+    const path = new URL(url).pathname;
+    if (path === "/health/candidate/drain") {
+      assert.equal(route, active); assert.equal(published, false); assert.equal(staged, candidate);
+      drained = ++drainChecks > 1;
+      return Response.json({ release_sha: previous, replaceable: drained });
+    }
+    let process = processIds[route];
+    if (path === "/health/candidate") {
+      assert.equal(staged, candidate);
+      if (!published) {
+        candidateProbes.before++;
+        if (unidentified) return Response.json({ detail: "Candidato no disponible." }, { status: 503 });
+        process = staleProcess;
+      } else {
+        process = staleForever || candidateProbes.after++ < staleAnswers ? staleProcess : processIds[candidate];
+      }
+    }
+    const sha = path === "/health/candidate" && !published ? staleSha : previous;
+    return Response.json({ status: "ok", release_sha: sha, db: "reachable", offer_verified: true },
+      { headers: { "x-kova-process-id": process, "x-kova-controller-sha": sha,
+        "x-kova-boot-controller-sha": sha } });
+  };
+  const run = async (_command, args, options) => {
+    if (!args[0].endsWith("/cf")) return "";
+    const command = args.slice(1);
+    if (command.slice(0, 3).join(" ") === "workers deployments list") {
+      return JSON.stringify({ deployments: [{ versions: [{ version_id: version, percentage: 100 }] }] });
+    }
+    if (command.slice(0, 3).join(" ") === "workers versions get") {
+      return JSON.stringify({ id: version, env: {
+        API: { type: "durable_object_namespace", class_name: "KovaApi", script_name: slotWorker(route) },
+        KOVA_NATIVE_ACTIVE_SLOT: { type: "plain_text", text: route },
+      } });
+    }
+    assert.equal(command[0], "deploy");
+    if (command.includes("--dry-run")) return "";
+    const worker = command[command.indexOf("--worker") + 1];
+    if (worker === slotWorker(candidate)) {
+      assert.equal(drained, true); assert.equal(route, active); published = true;
+    } else {
+      assert.equal(worker, "kova-backend-gateway");
+      route = options.env.KOVA_NATIVE_ACTIVE_SLOT; staged = options.env.KOVA_NATIVE_CANDIDATE_SLOT;
+      if (route === candidate) assert.equal(published, true);
+    }
+    return "";
+  };
+  const provider = nativeBlueGreenProvider({ run, env: {}, fetcher, now: () => clock,
+    wait: async ms => { clock += ms; }, onCandidateReady: value => { publication = value; } });
+  return { provider, snapshot, processIds, staleProcess, candidateProbes, candidate,
+    get route() { return route; }, get publication() { return publication; },
+    get drainChecks() { return drainChecks; } };
+}
+
 for (const active of ["green", "blue"]) {
   test(`reusing ${active === "green" ? "blue" : "green"} drains before mutation and promotes a new process even at the same SHA`, async () => {
-    const candidate = active === "green" ? "blue" : "green";
-    const processIds = { [active]: "a".repeat(32), [candidate]: "b".repeat(32) };
-    const record = slot => ({ workerVersion: version, applicationId: version, namespaceId: "f".repeat(32),
-      image: `registry.cloudflare.com/47d850c847503be3597dc7165cfea177/kova-api-${slot}:${previous.slice(0, 12)}`,
-      releaseSha: previous });
-    const snapshot = { ...baseline(), activeSlot: active, slots: { blue: record("blue"), green: record("green") } };
-    let route = active, staged, clock = 1_000_000, drainChecks = 0, drained = false, published = false, publication;
-    const fetcher = async url => {
-      const path = new URL(url).pathname;
-      if (path === "/health/candidate/drain") {
-        assert.equal(route, active); assert.equal(published, false); assert.equal(staged, candidate);
-        drained = ++drainChecks > 1;
-        return Response.json({ release_sha: previous, replaceable: drained });
-      }
-      const slot = path === "/health/candidate" ? staged : route;
-      return Response.json({ status: "ok", release_sha: previous, db: "reachable", offer_verified: true },
-        { headers: { "x-kova-process-id": processIds[slot], "x-kova-controller-sha": previous,
-          "x-kova-boot-controller-sha": previous } });
-    };
-    const run = async (_command, args, options) => {
-      if (!args[0].endsWith("/cf")) return "";
-      const command = args.slice(1);
-      if (command.slice(0, 3).join(" ") === "workers deployments list") {
-        return JSON.stringify({ deployments: [{ versions: [{ version_id: version, percentage: 100 }] }] });
-      }
-      if (command.slice(0, 3).join(" ") === "workers versions get") {
-        return JSON.stringify({ id: version, env: {
-          API: { type: "durable_object_namespace", class_name: "KovaApi", script_name: slotWorker(route) },
-          KOVA_NATIVE_ACTIVE_SLOT: { type: "plain_text", text: route },
-        } });
-      }
-      assert.equal(command[0], "deploy");
-      if (command.includes("--dry-run")) return "";
-      const worker = command[command.indexOf("--worker") + 1];
-      if (worker === slotWorker(candidate)) {
-        assert.equal(drained, true); assert.equal(route, active); published = true;
-      } else {
-        assert.equal(worker, "kova-backend-gateway");
-        route = options.env.KOVA_NATIVE_ACTIVE_SLOT; staged = options.env.KOVA_NATIVE_CANDIDATE_SLOT;
-        if (route === candidate) assert.equal(published, true);
-      }
-      return "";
-    };
-    const provider = nativeBlueGreenProvider({ run, env: {}, fetcher, now: () => clock,
-      wait: async ms => { clock += ms; }, onCandidateReady: value => { publication = value; } });
-    await provider.publish(previous, previous, snapshot);
-    assert.equal(drainChecks, 2); assert.equal(route, candidate);
-    assert.equal(publication.processId, processIds[candidate]);
-    assert.equal(publication.previousProcessId, processIds[active]);
+    const fixture = await sameShaReuse({ active });
+    await fixture.provider.publish(previous, previous, fixture.snapshot);
+    assert.equal(fixture.drainChecks, 2); assert.equal(fixture.route, fixture.candidate);
+    assert.equal(fixture.publication.processId, fixture.processIds[fixture.candidate]);
+    assert.equal(fixture.publication.previousProcessId, fixture.processIds[active]);
+    assert.equal(fixture.candidateProbes.before, 1);
   });
 }
+
+test("a same-SHA retry never accepts the slot's earlier process that still answers after the deploy", async () => {
+  const fixture = await sameShaReuse({ active: "green", staleAnswers: 5 });
+  const result = await fixture.provider.publish(previous, previous, fixture.snapshot);
+  assert.equal(result.processId, fixture.processIds.blue);
+  assert.notEqual(result.processId, fixture.staleProcess);
+  assert.equal(fixture.candidateProbes.after, 6);
+  assert.equal(fixture.route, "blue");
+});
+
+test("a same-SHA slot that only serves its earlier process fails readiness and keeps the serving API", async () => {
+  const fixture = await sameShaReuse({ active: "green", staleForever: true });
+  await assert.rejects(fixture.provider.publish(previous, previous, fixture.snapshot),
+    /Candidate API failed readiness; serving API preserved \(last: candidate=previous_publication_process\)/);
+  assert.equal(fixture.route, "green");
+  assert.equal(fixture.publication, undefined);
+});
+
+test("a reused slot reporting an uncaptured SHA before the deploy fails closed without publishing", async () => {
+  const fixture = await sameShaReuse({ active: "green", staleSha: "f".repeat(40) });
+  await assert.rejects(fixture.provider.publish(previous, previous, fixture.snapshot),
+    /Inactive slot returned an uncaptured release identity/);
+  assert.equal(fixture.route, "green");
+  assert.equal(fixture.candidateProbes.after, 0);
+});
+
+test("an unidentifiable same-SHA slot process keeps the previous strict behavior after a bounded wait", async t => {
+  const logged = [];
+  t.mock.method(console, "log", line => logged.push(line));
+  const fixture = await sameShaReuse({ active: "green", unidentified: true });
+  const result = await fixture.provider.publish(previous, previous, fixture.snapshot);
+  assert.equal(result.processId, fixture.processIds.blue);
+  assert.equal(fixture.candidateProbes.before, 60);
+  assert.deepEqual(logged, ['{"event":"native_same_sha_slot_process_unidentified"}']);
+});
 
 test("first bootstrap preserves the legacy image, process, public offer and database bindings", async () => {
   const image = `registry.cloudflare.com/47d850c847503be3597dc7165cfea177/kova-native-api:${previous.slice(0, 12)}`;
@@ -385,7 +446,7 @@ const transport = code => Object.assign(new TypeError("fetch failed"), { cause: 
   new Error(`connect ${code} 10.0.0.1:443 Authorization: secret`), { code }) });
 
 function scriptedProvider({ route: initialRoute = "legacy", staged: initialStaged = null, script }) {
-  let route = initialRoute, staged = initialStaged, clock = 1_000_000;
+  let route = initialRoute, staged = initialStaged, clock = 1_000_000, slotPublished = false;
   const calls = {}, mutations = [];
   const fetcher = async url => {
     const path = new URL(url).pathname;
@@ -398,7 +459,9 @@ function scriptedProvider({ route: initialRoute = "legacy", staged: initialStage
     const sha = step?.sha ?? (slot === "legacy" ? previous : target);
     const body = path.endsWith("/drain") ? { release_sha: sha, replaceable: step?.replaceable ?? true }
       : { status: "ok", release_sha: sha, db: "reachable", offer_verified: true };
-    return Response.json(body, { headers: { "x-kova-process-id": (slot === "legacy" ? "a" : "b").repeat(32),
+    // A staged slot answers with its earlier process until its new image is published.
+    const process = slot === "legacy" ? "a" : path === "/health/candidate" && !slotPublished ? "d" : "b";
+    return Response.json(body, { headers: { "x-kova-process-id": process.repeat(32),
       "x-kova-controller-sha": sha, "x-kova-boot-controller-sha": sha } });
   };
   const run = async (_command, args, options) => {
@@ -424,7 +487,7 @@ function scriptedProvider({ route: initialRoute = "legacy", staged: initialStage
     mutations.push(worker);
     if (worker === "kova-backend-gateway") {
       route = options.env.KOVA_NATIVE_ACTIVE_SLOT; staged = options.env.KOVA_NATIVE_CANDIDATE_SLOT;
-    }
+    } else slotPublished = true;
     return "";
   };
   const provider = nativeBlueGreenProvider({ run, env: {}, fetcher, now: () => clock,
@@ -501,9 +564,11 @@ test("the drain gate tolerates a transport reset but never a DNS failure or unex
     script: { "/health": [{ sha: target }], "/health/candidate/drain": steps,
       "/health/candidate": [{ sha: previous }] } });
   const ok = drain(["ECONNRESET", { sha: previous, replaceable: true }]);
-  await ok.provider.publish(previous, target, snapshot);
+  const published = await ok.provider.publish(previous, target, snapshot);
   assert.equal(ok.calls["/health/candidate/drain"], 1);
   assert.equal(ok.route, "blue");
+  // Blue already held this SHA: its earlier process is learned, never accepted.
+  assert.equal(published.processId, "b".repeat(32));
   for (const [steps, pattern] of [[["ENOTFOUND"], /dns_not_found/], [[{ status: 503 }], /drain state/]]) {
     const failed = drain(steps);
     await assert.rejects(failed.provider.publish(previous, target, snapshot), pattern);
