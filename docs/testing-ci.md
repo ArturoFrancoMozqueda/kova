@@ -84,9 +84,10 @@ operativo o falta de parche.
 
 La imagen nativa compila libssl sin QUIC y conserva el informe crudo de Trivy.
 La decisión de CI para los dos avisos de QUIC comprueba la biblioteca cargada
-en la misma imagen escaneada y vence el 1 de diciembre de 2026 a las 21:50 de
-Ciudad de México. Los demás hallazgos y los errores del escáner bloquean CI.
-[ADR-039](adr/ADR-039-openssl-nativo-sin-quic.md)
+en la misma imagen escaneada y vence el 7 de diciembre de 2026 a las 12:50 de
+Ciudad de México. Se renueva cada semana, como máximo siete días, con evidencia nueva
+([expediente](audits/OPENSSL-QUIC.md)). Los demás hallazgos y los errores del escáner bloquean CI.
+[ADR-039](adr/ADR-039-openssl-nativo-sin-quic.md) y [ADR-049](adr/ADR-049-renovacion-semanal-openssl-sin-quic.md)
 
 El parser compila fuentes revisadas de Tesseract porque el escaneo de paquetes no
 descubre binarios compilados. libxml2 viene del paquete firmado de Alpine

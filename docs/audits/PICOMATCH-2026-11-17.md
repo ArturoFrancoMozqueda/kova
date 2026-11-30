@@ -113,3 +113,23 @@ catálogo y reconstruyó desde npm las versiones 2.3.2, 4.0.4 y 4.0.7.
 La verificación incluyó integridades, hashes y 81, 82 y 82 comprobaciones aisladas,
 respectivamente. Se conservaron las recetas de los parches y los umbrales de CI.
 La revisión registrada abarca de `2026-11-25T01:49:43Z` a `2026-12-02T01:49:43Z`.
+
+## Revisión del 30 de noviembre de 2026
+
+El registro npm sigue ofreciendo `4.0.7` como `latest`, sin versiones nuevas desde el 24 de agosto
+de 2026. La [API oficial de GitHub](https://api.github.com/advisories/GHSA-fc5q-39xc-vjpf)
+conserva el aviso retirado sin cambios desde la revisión anterior:
+- `updated_at` `2026-11-19T16:07:41Z`;
+- rango `<= 4.0.7`;
+- sin versión corregida.
+
+`scripts/audit_dependencies.py npm` aprobó los cuatro lockfiles, consultó el catálogo global y
+reconstruyó desde npm las versiones 2.3.2, 4.0.4 y 4.0.7. Coincidieron integridades y hashes, y
+pasaron 81, 82 y 82 comprobaciones aisladas.
+- **HIGH en npm:** el informe crudo ya no reporta HIGH, porque npm dejó de publicar el aviso
+  retirado. La corrección local sigue verificándose en el frontend y el gateway.
+- **Moderados del frontend:** pasaron de 6 a 9. Son herramientas de build y lint (glob, minimatch,
+  typescript-eslint, workbox-build) y conservan el tratamiento ordinario de la política.
+
+La revisión registrada abarca de `2026-11-30T18:50:00Z` a `2026-12-07T18:50:00Z`. Se conservaron
+las recetas y los umbrales de CI.
