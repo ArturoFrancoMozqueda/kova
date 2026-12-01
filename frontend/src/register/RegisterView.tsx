@@ -1831,6 +1831,7 @@ function RegularRegisterView() {
                       image={product.image_url ? (
                         <RegisterProductPhoto product={product} />
                       ) : undefined}
+                      accentSeed={product.category_id}
                       onAdd={() => addProduct(product)}
                     />
                   );

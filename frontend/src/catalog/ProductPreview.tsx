@@ -30,6 +30,7 @@ export function ProductPreview({
   trackInventory,
   lowStockThreshold,
   modifierGroupNames,
+  categoryId,
   className,
 }: {
   name: string;
@@ -42,6 +43,8 @@ export function ProductPreview({
   trackInventory: boolean;
   lowStockThreshold: string;
   modifierGroupNames: string[];
+  /** Same color Caja gives this category's products without a photo. */
+  categoryId?: string | null;
   className?: string;
 }) {
   const [surface, setSurface] = useState<Surface>("register");
@@ -87,6 +90,7 @@ export function ProductPreview({
               name={shownName}
               price={shownPrice}
               image={imageUrl ? <RegisterProductPhoto product={photo} /> : undefined}
+              accentSeed={categoryId ?? null}
             />
           </div>
         ) : (

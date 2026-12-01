@@ -1702,6 +1702,7 @@ export function ProductForm({
       trackInventory={trackInventory}
       lowStockThreshold={threshold}
       modifierGroupNames={availableModifierGroups.filter((group) => selectedGroupIds.includes(group.id)).map((group) => group.name)}
+      categoryId={categoryId || null}
     />}
     <form onSubmit={handleSubmit} aria-label="Formulario de producto" className="min-w-0 space-y-4">
       <FormSection title={copy.catalog.productSectionEssentials} icon={Tag}>
