@@ -32,6 +32,7 @@ import {
 import { CashMovementModal } from "./CashMovementModal";
 import { CloseShiftModal } from "./CloseShiftModal";
 import { OpenShiftModal } from "./OpenShiftModal";
+import { ReconciliationStrip } from "./ReconciliationStrip";
 import type { CashMovementPayload, Shift, ShiftClosePayload, ShiftOpenPayload } from "./types";
 import {
   formatShiftDateTime,
@@ -359,10 +360,13 @@ export default function ShiftView() {
                         cashIn === 0 && cashOut === 0 ? (
                           <span className="tabular-nums text-kova-muted">{formatMoney(0)}</span>
                         ) : (
-                          <span className="tabular-nums">
-                            <span className="text-kova-growth-strong">+{formatMoney(cashIn)}</span>
-                            {" / "}
-                            <span className="text-destructive">−{formatMoney(cashOut)}</span>
+                          <span className="flex flex-col gap-0.5 tabular-nums">
+                            <span className="inline-flex items-center gap-1.5 text-kova-growth-strong">
+                              <ArrowUpCircle aria-hidden="true" className="h-4 w-4 shrink-0" />+{formatMoney(cashIn)}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-destructive">
+                              <ArrowDownCircle aria-hidden="true" className="h-4 w-4 shrink-0" />−{formatMoney(cashOut)}
+                            </span>
                           </span>
                         )
                       }
@@ -408,8 +412,9 @@ export default function ShiftView() {
                           {localizeMovementReason(m.reason)}
                         </p>
                       </div>
-                      <span className="text-sm font-semibold tabular-nums">
-                        {formatMoney(m.amount)}
+                      <span className={cn("text-sm font-semibold tabular-nums",
+                        isPositiveCashMovement(m.type) ? "text-kova-growth-strong" : "text-destructive")}>
+                        {isPositiveCashMovement(m.type) ? "+" : "−"}{formatMoney(m.amount)}
                       </span>
                     </div>
                   ))}
@@ -467,6 +472,7 @@ export default function ShiftView() {
             <CardTitle>{copy.shiftView.closedShifts}</CardTitle>
           </CardHeader>
           <CardContent>
+            <ReconciliationStrip shifts={closedShifts.slice(0, 10)} />
             {/* Mobile: stacked cards; desktop: table (same dual pattern as
                 Órdenes) so the closed-shift list never needs sideways scroll
                 on a phone. */}
