@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ViewEmpty } from "@/components/ui/view-states";
 import { ExternalLink, AlertCircle, Inbox, X, ChevronDown, SlidersHorizontal, Search } from "lucide-react";
 import { ORDERS_QUERY_KEY } from "./queryKeys";
+import { PaymentMethodIcons } from "./PaymentMethodIcons";
 
 type StatusFilter = "completed" | "voided" | undefined;
 type OrderSort = "created_desc" | "created_asc" | "amount_desc" | "amount_asc";
@@ -367,7 +368,10 @@ export default function OrderListView() {
                           {[order.receipt_number && `${copy.orderList.folio} ${order.receipt_number}`, order.customer_name].filter(Boolean).join(" · ")}
                         </p>
                       )}
-                      <StatusBadge className="mt-2" domain="sale" value={order.status === "voided" ? "voided" : "completed"} label={order.status === "voided" ? copy.orderList.statusVoided : copy.orderList.statusCompleted} />
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <StatusBadge domain="sale" value={order.status === "voided" ? "voided" : "completed"} label={order.status === "voided" ? copy.orderList.statusVoided : copy.orderList.statusCompleted} />
+                        <PaymentMethodIcons methods={order.payment_methods ?? []} />
+                      </div>
                     </div>
                     <div className="text-right">
                       <p className="font-semibold tabular-nums">{formatMoney(order.total_amount)}</p>
@@ -387,6 +391,7 @@ export default function OrderListView() {
                     <th scope="col" className="text-left px-4 py-3 font-semibold">{copy.orderList.date}</th>
                     <th scope="col" className="text-left px-4 py-3 font-semibold">{copy.orderList.folio}</th>
                     <th scope="col" className="text-left px-4 py-3 font-semibold">{copy.orderList.customer}</th>
+                    <th scope="col" className="text-left px-4 py-3 font-semibold">{copy.orderList.payment}</th>
                     <th scope="col" className="text-left px-4 py-3 font-semibold">{copy.orderList.status}</th>
                     <th scope="col" className="text-right px-4 py-3 font-semibold">{copy.orderList.amount}</th>
                     <th scope="col" className="px-4 py-3 w-20">
@@ -405,6 +410,7 @@ export default function OrderListView() {
                       </td>
                       <td className="px-4 py-3 font-mono text-xs tabular-nums">{order.receipt_number ?? ""}</td>
                       <td className="px-4 py-3">{order.customer_name ?? <span className="text-muted-foreground">{copy.orderList.noCustomer}</span>}</td>
+                      <td className="px-4 py-3"><PaymentMethodIcons methods={order.payment_methods ?? []} /></td>
                       <td className="px-4 py-3">
                         <StatusBadge domain="sale" value={order.status === "voided" ? "voided" : "completed"} label={order.status === "voided" ? copy.orderList.statusVoided : copy.orderList.statusCompleted} />
                       </td>

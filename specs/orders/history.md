@@ -19,7 +19,11 @@ hexadecimales del recibo; se acepta completo, con `#`, en minúsculas o sólo su
 últimos 4 a 7 dígitos. El folio completo usa el índice `ix_orders_tenant_folio`.
 Por cliente busca nombre, teléfono o correo sin distinguir mayúsculas (los
 acentos sí cuentan); `%` y `_` se tratan como texto. Cada fila trae
-`receipt_number` y `customer_name` para reconocer la venta. Nombres y búsqueda
+`receipt_number` y `customer_name` para reconocer la venta, y
+`payment_methods`: los medios de pago distintos en el orden en que se
+registraron (`cash`, `bank_transfer`, `manual_card`), que la lista muestra con
+el mismo ícono que Caja y su texto equivalente. Una venta sin pagos
+registrados trae la lista vacía y no muestra ícono. Nombres y búsqueda
 por cliente sólo aplican a roles con `customers.view`; los demás buscan por
 folio.
 
@@ -29,6 +33,8 @@ anteriores con filtros nuevos. La paginación no modifica ventas ni inventario.
 
 Regresiones: `backend/app/tests/test_order_list_pagination.py` cubre más de 50
 ventas, cuatro criterios, empates e identidad/sucursal;
+`backend/app/tests/test_order_list_payment_methods.py` cubre medios distintos,
+orden de registro, ventas sin pago y aislamiento entre negocios;
 `backend/app/tests/test_order_search.py` cubre folio, cliente, comodines,
 aislamiento entre negocios y uso del índice; `OrderListView.test.tsx`
 cubre navegación, límites y reinicio de página al cambiar filtros/orden.

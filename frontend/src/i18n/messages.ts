@@ -2223,6 +2223,8 @@ export const copy = {
     emptySearch: (term: string) => `No encontramos ventas con “${term}”. Revisa el folio o el nombre del cliente.`,
     folio: "Folio",
     customer: "Cliente",
+    payment: "Pago",
+    paymentUnknown: "Otro medio",
     noCustomer: "Sin cliente",
   },
   register: {

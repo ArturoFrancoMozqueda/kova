@@ -13951,6 +13951,13 @@
             "title": "Id",
             "type": "string"
           },
+          "payment_methods": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Payment Methods",
+            "type": "array"
+          },
           "receipt_number": {
             "default": "",
             "title": "Receipt Number",

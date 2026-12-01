@@ -73,11 +73,15 @@ def list_orders(
         if sees_customers
         else {}
     )
+    methods = repository.payment_methods(
+        db, tenant_id=membership.tenant_id, order_ids={order.id for order in orders}
+    )
     items = [
         OrderListItem.model_validate(order).model_copy(
             update={
                 "receipt_number": order.id.hex[-8:].upper(),
                 "customer_name": names.get(order.customer_id),
+                "payment_methods": methods.get(order.id, []),
             }
         )
         for order in orders
