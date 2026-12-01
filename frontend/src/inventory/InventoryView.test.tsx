@@ -367,6 +367,7 @@ describe("inventory stock visibility", () => {
     vi.mocked(listStock).mockResolvedValue([item, { ...item, product_id: "product-2", product_name: "Agua", stock_on_hand: 0, low_stock_threshold: null }]);
     renderView();
     await screen.findByRole("heading", { name: "Agua" });
+    expect(screen.getByRole("img", { name: `Salud del inventario: En existencia 1, ${copy.inventoryView.lowStock} 0, Agotados 1` })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(copy.inventoryView.filterStock), { target: { value: "healthy" } });
     expect(screen.queryByRole("heading", { name: "Agua" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: item.product_name })).toBeInTheDocument();

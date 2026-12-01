@@ -1,6 +1,6 @@
 import { hasPlanFeature } from "@/billing/entitlements";
 import { BasicSalesReportView } from "@/reports/BasicSalesReportView";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { useAuth } from "@/auth/useAuth";
 import { BILLING_VIEW_PERMISSION, REPORTS_VIEW_ALL_PERMISSION, permissionsForSession } from "@/auth/permissions";
@@ -60,7 +60,11 @@ import {
   CheckCircle2,
   Circle,
   Sparkles,
+  Receipt,
+  ShoppingBag,
+  Undo2,
   X,
+  type LucideIcon,
 } from "lucide-react";
 
 type LoadState =
@@ -406,6 +410,32 @@ function OnboardingChecklist({
   );
 }
 
+/**
+ * This period against the previous one on the same scale. Replaces the plain
+ * "Periodo anterior" row when both amounts exist. Static, no entry animation.
+ */
+function PeriodComparisonBars({ current, previous }: { current: number; previous: number }) {
+  const max = Math.max(current, previous);
+  const rows = [
+    { id: "current", label: "Actual", value: current, fill: "bg-white", amount: null },
+    { id: "previous", label: copy.dashboard.previousPeriod, value: previous, fill: "bg-white/40", amount: formatMoney(previous) },
+  ];
+  return (
+    <div role="img" aria-label={`Este periodo ${formatMoney(current)} contra el periodo anterior ${formatMoney(previous)}`}
+      className="mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-white/20 pt-3 text-sm">
+      {rows.map(row => (
+        <Fragment key={row.id}>
+          <span aria-hidden="true" className="text-kova-on-ink/80">{row.label}</span>
+          <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-white/10">
+            <span className={cn("block h-full rounded-full", row.fill)} style={{ width: `${Math.max(0, row.value) / max * 100}%` }} />
+          </span>
+          <span aria-hidden="true" className="font-medium tabular-nums">{row.amount}</span>
+        </Fragment>
+      ))}
+    </div>
+  );
+}
+
 function DashboardExecutiveSummary({
   summary,
   previous,
@@ -419,8 +449,10 @@ function DashboardExecutiveSummary({
   const previousNet = previous ? Number(previous.net_sales) : null;
   const avgTicket = summary.order_count > 0 ? currentNet / summary.order_count : 0;
   const growth = calculateSafeGrowth(currentNet, previousNet, { minBase: MIN_MONEY_BASE });
-  const secondaryMetrics = [
+  const secondaryMetrics: { label: string; value: string; detail: string; icon: LucideIcon; tone: string }[] = [
     {
+      icon: ShoppingBag,
+      tone: "bg-primary/10 text-kova-blue",
       label: copy.dashboard.orders,
       value: String(summary.order_count),
       detail: summary.void_count > 0
@@ -428,11 +460,15 @@ function DashboardExecutiveSummary({
         : copy.dashboard.noVoidsToday,
     },
     {
+      icon: Receipt,
+      tone: "bg-success/10 text-kova-growth",
       label: copy.dashboard.avgTicket,
       value: formatMoney(avgTicket),
       detail: copy.dashboard.perCompletedOrder,
     },
     {
+      icon: Undo2,
+      tone: summary.refund_count > 0 ? "bg-warning/15 text-warning-strong" : "bg-kova-mist text-kova-muted",
       label: copy.dashboard.refunds,
       value: String(summary.refund_count),
       detail: formatMoney(summary.refund_total),
@@ -457,19 +493,26 @@ function DashboardExecutiveSummary({
           <p className="mt-2 text-sm text-kova-on-ink/80 tabular-nums">
             {copy.dashboard.grossSuffix(formatMoney(summary.gross_sales))}
           </p>
-          <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-white/20 pt-4 text-sm">
-            <span className="text-kova-on-ink/80">{copy.dashboard.previousPeriod}</span>
-            <span className="font-medium tabular-nums">{previousNet !== null ? formatMoney(previousNet) : copy.dashboard.noComparison}</span>
-          </div>
+          {previousNet !== null && Math.max(currentNet, previousNet) > 0 ? (
+            <PeriodComparisonBars current={currentNet} previous={previousNet} />
+          ) : (
+            <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-white/20 pt-4 text-sm">
+              <span className="text-kova-on-ink/80">{copy.dashboard.previousPeriod}</span>
+              <span className="font-medium tabular-nums">{previousNet !== null ? formatMoney(previousNet) : copy.dashboard.noComparison}</span>
+            </div>
+          )}
         </div>
         <dl className="divide-y divide-kova-border">
           {secondaryMetrics.map((metric) => (
-            <div key={metric.label} className="flex items-center justify-between gap-3 px-5 py-4">
-              <dt>
-                <span className="block text-sm text-kova-muted">{metric.label}</span>
-                <span className="mt-0.5 block text-xs text-kova-tertiary">{metric.detail}</span>
+            <div key={metric.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-5 py-3">
+              <dt className="flex min-w-0 items-center gap-2.5 text-sm text-kova-muted">
+                <span aria-hidden="true" className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-kova-md", metric.tone)}>
+                  <metric.icon className="h-4 w-4" />
+                </span>
+                <span className="min-w-0">{metric.label}</span>
               </dt>
-              <dd className="shrink-0 text-xl font-semibold tracking-tight text-kova-ink tabular-nums">{metric.value}</dd>
+              <dd className="text-xl font-semibold tracking-tight text-kova-ink tabular-nums">{metric.value}</dd>
+              <dd className="col-span-2 mt-1 text-xs text-kova-tertiary">{metric.detail}</dd>
             </div>
           ))}
         </dl>

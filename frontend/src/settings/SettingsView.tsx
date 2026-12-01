@@ -2,6 +2,7 @@ import { BranchesSettings } from "@/branches/BranchesSettings";
 import { DrawerSettings } from "@/hardware/DrawerSettings";
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Globe, Landmark, MapPin, Receipt, Store, Users, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/auth/useAuth";
 import { RoleAccessPreview } from "./RoleAccessPreview";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -96,13 +97,13 @@ const timezoneOptions = [
   { value: "America/Bahia_Banderas", label: "Bahía de Banderas (Nayarit)" },
 ];
 
-const settingsTabs: { id: SettingsTab; label: string; to: string }[] = [
-  { id: "profile", label: copy.settings.tabProfile, to: "/settings/business-profile" },
-  { id: "branches", label: "Sucursales", to: "/settings/branches" },
-  { id: "receipt", label: copy.settings.tabReceipt, to: "/settings/receipt" },
-  { id: "employees", label: copy.settings.tabEmployees, to: "/settings/employees" },
-  { id: "fiscal", label: copy.settings.tabFiscal, to: "/settings/fiscal" },
-  { id: "advanced", label: copy.settings.tabAdvanced, to: "/settings/advanced" },
+const settingsTabs: { id: SettingsTab; label: string; to: string; icon: LucideIcon }[] = [
+  { id: "profile", label: copy.settings.tabProfile, to: "/settings/business-profile", icon: Store },
+  { id: "branches", label: "Sucursales", to: "/settings/branches", icon: MapPin },
+  { id: "receipt", label: copy.settings.tabReceipt, to: "/settings/receipt", icon: Receipt },
+  { id: "employees", label: copy.settings.tabEmployees, to: "/settings/employees", icon: Users },
+  { id: "fiscal", label: copy.settings.tabFiscal, to: "/settings/fiscal", icon: Landmark },
+  { id: "advanced", label: copy.settings.tabAdvanced, to: "/settings/advanced", icon: Globe },
 ];
 
 function tabFromPath(pathname: string): SettingsTab {
@@ -473,12 +474,13 @@ export default function SettingsView() {
             key={tab.id}
             to={tab.to}
             className={cn(
-              "shrink-0 rounded-kova-sm px-3 py-2.5 text-sm font-medium transition-colors",
+              "inline-flex shrink-0 items-center gap-2.5 rounded-kova-sm px-3 py-2.5 text-sm font-medium transition-colors",
               visibleActiveTab === tab.id
                 ? "bg-kova-ink text-white"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
+            <tab.icon aria-hidden="true" className="h-4 w-4 shrink-0" />
             {commercialBlocked ? copy.settings.accountDataTitle : tab.label}
           </Link>
         ))}

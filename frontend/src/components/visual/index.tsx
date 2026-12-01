@@ -158,9 +158,11 @@ export function DonutChart({ slices, label, centerLabel, centerValue, emptyLabel
 }
 
 /** Stacked segments of one total (available / reserved / incoming). */
-export function StackedBar({ segments, label }: {
+export function StackedBar({ segments, label, legend = true }: {
   segments: { id: string; label: string; value: number; tone: VisualTone }[];
   label: string;
+  /** Hide the dot legend when nearby tiles already name each segment. */
+  legend?: boolean;
 }) {
   const total = segments.reduce((sum, segment) => sum + Math.max(0, segment.value), 0);
   return (
@@ -171,13 +173,13 @@ export function StackedBar({ segments, label }: {
           <span key={segment.id} className={cn("h-full", toneFill[segment.tone])} style={{ width: `${(segment.value / total) * 100}%` }} />
         ))}
       </div>
-      <ul aria-hidden="true" className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-kova-muted">
+      {legend && <ul aria-hidden="true" className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-kova-muted">
         {segments.map(segment => (
           <li key={segment.id} className="inline-flex items-center gap-1">
             <span className={cn("h-2 w-2 rounded-full", toneFill[segment.tone])} />{segment.label} <span className="tabular-nums text-kova-ink">{segment.value}</span>
           </li>
         ))}
-      </ul>
+      </ul>}
     </div>
   );
 }
