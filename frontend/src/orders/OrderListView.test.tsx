@@ -44,6 +44,25 @@ describe("OrderListView", () => {
     });
   });
 
+  it("shows how each sale was paid with icons and a text equivalent", async () => {
+    vi.mocked(listOrders).mockResolvedValue({
+      items: [
+        { id: "split", status: "completed", subtotal_amount: "100.00", total_amount: "100.00",
+          created_at: "2026-08-13T18:00:00Z", payment_methods: ["manual_card", "cash"] },
+        { id: "legacy", status: "completed", subtotal_amount: "50.00", total_amount: "50.00",
+          created_at: "2026-08-13T17:00:00Z" },
+      ],
+      total: 2, limit: 50, offset: 0,
+    });
+    const { container } = renderView();
+    // Phone cards and the desktop table both render; each names the methods once.
+    expect(await screen.findAllByRole("img", { name: "Pago: Tarjeta manual, Efectivo" })).toHaveLength(2);
+    expect(screen.getByRole("columnheader", { name: "Pago" })).toBeInTheDocument();
+    // A sale without recorded payments shows nothing rather than a guess.
+    expect(screen.queryAllByRole("img", { name: /^Pago:/ })).toHaveLength(2);
+    expect((await axe(container, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
+  });
+
   it("uses es-MX singular and plural for 0, 1 and multiple sales", () => {
     expect(copy.orderList.total(0)).toBe("0 ventas");
     expect(copy.orderList.total(1)).toBe("1 venta");

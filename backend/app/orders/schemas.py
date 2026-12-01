@@ -197,6 +197,9 @@ class OrderListItem(BaseModel):
     # Ticket folio and the linked customer, so a search result is recognizable.
     receipt_number: str = ""
     customer_name: str | None = None
+    # Distinct payment methods in the order they were recorded, so the list can
+    # show how each sale was paid without opening it.
+    payment_methods: list[str] = Field(default_factory=list)
 
 
 class OrderListResponse(BaseModel):

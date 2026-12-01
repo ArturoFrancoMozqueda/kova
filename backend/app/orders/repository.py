@@ -313,6 +313,26 @@ def customer_names(db: Session, *, tenant_id: UUID, customer_ids: set[UUID]) -> 
     )
 
 
+def payment_methods(
+    db: Session, *, tenant_id: UUID, order_ids: set[UUID]
+) -> dict[UUID, list[str]]:
+    """Distinct payment methods per order, in the order they were recorded."""
+    if not order_ids:
+        return {}
+    methods: dict[UUID, list[str]] = {}
+    rows = (
+        db.query(Payment.order_id, Payment.method)
+        .filter(Payment.tenant_id == tenant_id, Payment.order_id.in_(order_ids))
+        .order_by(Payment.order_id, Payment.created_at, Payment.id)
+        .all()
+    )
+    for order_id, method in rows:
+        seen = methods.setdefault(order_id, [])
+        if method not in seen:
+            seen.append(method)
+    return methods
+
+
 def receipt_folio_expression():
     return func.right(func.replace(cast(Order.id, String), "-", ""), 8)
 

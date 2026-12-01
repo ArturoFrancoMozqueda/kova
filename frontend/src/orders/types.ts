@@ -146,6 +146,8 @@ export type OrderListItem = {
   /** Ticket folio (last eight characters of the receipt), as printed. */
   receipt_number?: string;
   customer_name?: string | null;
+  /** Distinct methods in the order they were recorded (cash, bank_transfer, manual_card). */
+  payment_methods?: string[];
 };
 
 export type OrderListResponse = {
