@@ -25,7 +25,7 @@ export function ViewHeader({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           {eyebrow ? (
-            <p className="mb-1 text-sm font-medium text-kova-blue/80">{eyebrow}</p>
+            <p className="mb-1 text-sm font-medium text-kova-blue">{eyebrow}</p>
           ) : null}
             <h1 className="text-3xl font-semibold leading-tight tracking-[-0.04em] text-kova-ink lg:text-[2rem]">{title}</h1>
         </div>

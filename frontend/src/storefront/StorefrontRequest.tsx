@@ -137,7 +137,7 @@ export function StorefrontRequest({ token, lines, onQuantityChange, busy, setBus
         <p className="mt-2 text-xs leading-relaxed text-kova-muted">El negocio confirma existencias, total y forma de entrega antes de aceptar tu pedido.</p>
       </div>}
 
-      {received ? <div ref={feedback} tabIndex={-1} className="mt-6 rounded-2xl border border-kova-growth/30 bg-kova-growth/10 p-5 outline-none">
+      {received ? <div ref={feedback} tabIndex={-1} className="mt-6 rounded-2xl border border-kova-growth/30 bg-kova-growth/5 p-5 outline-none">
         <CheckCircle2 className="mb-3 h-7 w-7 text-kova-growth-strong" aria-hidden="true" />
         <h3 role="status" className="font-semibold">{isOrder ? "Solicitud de pedido recibida" : "Solicitud recibida"}</h3>
         <p className="mt-2 text-sm leading-relaxed">{isOrder
