@@ -84,6 +84,22 @@
     --kova-danger-foreground: #FFFFFF;
     --kova-on-ink: #F0F4FF;
     --kova-ink-border: #1E2330;
+    /* Same colors as RGB channels so Tailwind opacity modifiers
+       (bg-kova-blue/10, border-kova-blue/20, text-kova-on-ink/80) produce CSS.
+       Keep each one equal to its hex token above; styles.test.ts checks it. */
+    --kova-blue-rgb: 53 99 208;
+    --kova-blue-light-rgb: 123 167 255;
+    --kova-ink-rgb: 15 17 23;
+    --kova-mist-rgb: 245 246 250;
+    --kova-growth-rgb: 30 191 138;
+    --kova-growth-strong-rgb: 4 120 87;
+    --kova-muted-rgb: 97 114 140;
+    --kova-tertiary-rgb: 102 113 133;
+    --kova-border-rgb: 226 230 239;
+    --kova-danger-rgb: 220 38 38;
+    --kova-danger-foreground-rgb: 255 255 255;
+    --kova-on-ink-rgb: 240 244 255;
+    --kova-ink-border-rgb: 30 35 48;
 
     --radius-kova-sm: 7px;
     --radius-kova-md: 8px;
