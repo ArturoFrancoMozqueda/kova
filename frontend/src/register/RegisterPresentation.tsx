@@ -2,11 +2,17 @@ import type { KeyboardEventHandler, ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/orders/format";
+import { avatarColorFor } from "@/lib/avatarColor";
 
 export type RegisterProductCardProps = {
   name: string;
   price: string | number;
   image?: ReactNode;
+  /**
+   * Without a photo, a small monogram colored by this seed (the category) lets
+   * a cashier spot a group at a glance. `null` means no category: neutral ink.
+   */
+  accentSeed?: string | null;
   status?: { label: string; tone: "muted" | "warning" };
   quantity?: number;
   disabled?: boolean;
@@ -17,11 +23,29 @@ export type RegisterProductCardProps = {
   gridTile?: boolean;
 };
 
+function monogramLetters(name: string) {
+  const words = name.trim().split(/\s+/).filter(word => /[\p{L}\p{N}]/u.test(word));
+  const letters = words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0] ?? "?").slice(0, 2);
+  return letters.toLocaleUpperCase("es-MX");
+}
+
+/** Decorative: the button's accessible name already carries the product name. */
+function ProductMonogram({ name, seed }: { name: string; seed: string | null }) {
+  return (
+    <span aria-hidden="true" data-testid="product-monogram"
+      style={{ backgroundColor: seed ? avatarColorFor(seed) : "var(--kova-ink)" }}
+      className="mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-semibold text-white">
+      {monogramLetters(name)}
+    </span>
+  );
+}
+
 /** Product tile shared by the live register and the public local demo. */
 export function RegisterProductCard({
   name,
   price,
   image,
+  accentSeed,
   status,
   quantity,
   disabled = false,
@@ -60,6 +84,7 @@ export function RegisterProductCard({
       <div className={cn("flex flex-1 min-w-0 items-center gap-3", gridTile && "flex-col items-stretch gap-2", !compact && !gridTile && "sm:block sm:space-y-2")}>
         {image}
         <div className="flex min-w-0 flex-1 items-start justify-between gap-1">
+          {!image && accentSeed !== undefined ? <ProductMonogram name={name} seed={accentSeed} /> : null}
           <p className="line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-snug transition-colors group-hover:text-primary">
             {name}
           </p>

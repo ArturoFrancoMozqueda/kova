@@ -25,4 +25,21 @@ describe("RegisterProductCard", () => {
     expect(onDisabledSelect).toHaveBeenCalledTimes(1);
     expect(onAdd).not.toHaveBeenCalled();
   });
+
+  it("marks a product without a photo with its category color, and keeps photos clean", () => {
+    const { rerender } = render(<>
+      <RegisterProductCard ariaLabel="Agregar Latte mediano" name="Latte mediano" price="45.00" accentSeed="bebidas" />
+      <RegisterProductCard ariaLabel="Agregar Té verde" name="Té verde" price="30.00" accentSeed="bebidas" />
+      <RegisterProductCard ariaLabel="Agregar Galleta" name="Galleta" price="15.00" accentSeed={null} />
+    </>);
+    const [latte, tea, cookie] = screen.getAllByTestId("product-monogram");
+    expect(latte).toHaveTextContent("LM");
+    expect(cookie).toHaveTextContent("GA");
+    expect(latte).toHaveAttribute("aria-hidden", "true");
+    expect(latte!.style.backgroundColor).toBe(tea!.style.backgroundColor);
+    expect(screen.getByRole("button", { name: "Agregar Latte mediano" })).toBeInTheDocument();
+
+    rerender(<RegisterProductCard ariaLabel="Agregar Latte" name="Latte" price="45.00" accentSeed="bebidas" image={<span>foto</span>} />);
+    expect(screen.queryByTestId("product-monogram")).not.toBeInTheDocument();
+  });
 });
