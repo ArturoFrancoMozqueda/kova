@@ -28,14 +28,14 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { resolveApiErrorMessage } from "@/lib/apiError";
 import { useBillingBlocked } from "@/billing/useBillingBlocked";
-import { Package, AlertTriangle, AlertCircle, Pencil, ClipboardCheck, Settings2, History, ChevronDown, Search, TrendingDown, CalendarClock, CookingPot } from "lucide-react";
+import { Package, PackageCheck, PackageX, AlertTriangle, AlertCircle, Pencil, ClipboardCheck, Settings2, History, ChevronDown, Search, TrendingDown, CalendarClock, CookingPot } from "lucide-react";
 import { inventoryVelocityAttention, isActionableInventoryVelocity } from "./attention";
 import { ViewLayout } from "@/components/ui/view-layout";
 import { ActionDisclosure } from "@/components/ui/action-disclosure";
 import { listProducts } from "@/catalog/api";
 import type { Product } from "@/catalog/types";
 import { ProductThumbnail } from "@/catalog/ProductThumbnail";
-import { Meter, type VisualTone } from "@/components/visual";
+import { Meter, StackedBar, type VisualTone } from "@/components/visual";
 
 type LoadState =
   | { status: "loading" }
@@ -320,19 +320,40 @@ export default function InventoryView() {
       {/* Three columns at every width: on a phone the stacked version cost
           ~270px before the first actionable product. Zero counts stay neutral
           so an empty "Agotados" doesn't read as an alarm. */}
-      <div className="mb-6 grid grid-cols-3 divide-x divide-kova-border overflow-hidden rounded-kova-lg border border-kova-border bg-white shadow-kova-card">
-        <div className="px-3 py-3 sm:px-5 sm:py-4">
-          <p className="text-xs text-muted-foreground sm:text-sm">En existencia</p>
-          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{healthyStockCount}</p>
+      <div className="mb-6 overflow-hidden rounded-kova-lg border border-kova-border bg-white shadow-kova-card">
+        <div className="grid grid-cols-3 divide-x divide-kova-border">
+          <div className="px-3 py-3 sm:px-5 sm:py-4">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
+              <PackageCheck aria-hidden="true" className="h-4 w-4 shrink-0 text-kova-growth" />En existencia
+            </p>
+            <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{healthyStockCount}</p>
+          </div>
+          <div className="px-3 py-3 sm:px-5 sm:py-4">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
+              <AlertTriangle aria-hidden="true" className={cn("h-4 w-4 shrink-0", lowStockCount > 0 ? "text-warning-strong" : "text-kova-tertiary")} />{copy.inventoryView.lowStock}
+            </p>
+            <p className={cn("mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", lowStockCount > 0 ? "text-warning-foreground" : "text-kova-muted")}>{lowStockCount}</p>
+          </div>
+          <div className="px-3 py-3 sm:px-5 sm:py-4">
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground sm:text-sm">
+              <PackageX aria-hidden="true" className={cn("h-4 w-4 shrink-0", outOfStockCount > 0 ? "text-destructive" : "text-kova-tertiary")} />Agotados
+            </p>
+            <p className={cn("mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", outOfStockCount > 0 ? "text-destructive" : "text-kova-muted")}>{outOfStockCount}</p>
+          </div>
         </div>
-        <div className="px-3 py-3 sm:px-5 sm:py-4">
-          <p className="text-xs text-muted-foreground sm:text-sm">{copy.inventoryView.lowStock}</p>
-          <p className={cn("mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", lowStockCount > 0 ? "text-warning-foreground" : "text-kova-muted")}>{lowStockCount}</p>
-        </div>
-        <div className="px-3 py-3 sm:px-5 sm:py-4">
-          <p className="text-xs text-muted-foreground sm:text-sm">Agotados</p>
-          <p className={cn("mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", outOfStockCount > 0 ? "text-destructive" : "text-kova-muted")}>{outOfStockCount}</p>
-        </div>
+        {loadState.stock.length > 0 && (
+          <div className="border-t border-kova-border px-3 py-3 sm:px-5">
+            <StackedBar
+              label="Salud del inventario"
+              legend={false}
+              segments={[
+                { id: "healthy", label: "En existencia", value: healthyStockCount, tone: "growth" },
+                { id: "low", label: copy.inventoryView.lowStock, value: lowStockCount, tone: "warning" },
+                { id: "out", label: "Agotados", value: outOfStockCount, tone: "danger" },
+              ]}
+            />
+          </div>
+        )}
       </div>
 
       {(loadState.lowStockPending || loadState.velocityPending) && <SectionSkeleton label="Cargando alertas de inventario" variant="summary" className="mb-5" />}

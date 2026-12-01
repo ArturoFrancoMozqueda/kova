@@ -19,6 +19,12 @@ it("describes each visual in text for assistive technology", () => {
   expect(screen.getByRole("list", { name: "Progreso" })).toHaveTextContent("Nuevo (completado)En preparación (actual)Listo");
 });
 
+it("can drop the stacked bar legend when nearby tiles already name each segment", () => {
+  render(<StackedBar label="Salud" legend={false} segments={[{ id: "h", label: "En existencia", value: 3, tone: "growth" }]} />);
+  expect(screen.getByRole("img", { name: "Salud: En existencia 3" })).toBeInTheDocument();
+  expect(screen.queryByText("En existencia")).not.toBeInTheDocument();
+});
+
 it("shows honest empty states instead of empty charts", () => {
   render(<>
     <RankBars label="x" emptyLabel="Sin ventas en este periodo" rows={[]} />

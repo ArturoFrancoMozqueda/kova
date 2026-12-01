@@ -70,6 +70,27 @@ describe("DashboardView period changes", () => {
     await waitFor(() => expect(getDashboardOverview).toHaveBeenLastCalledWith("month", "all"));
   });
 
+  it("draws this period against the previous one only when there is money to compare", async () => {
+    const story = makeStory();
+    story.summary.net_sales = "1000.00";
+    const overview = {
+      story, hourly: [], previous_summary: { ...summaryFromStory(story), net_sales: "800.00" }, timezone: "America/Mexico_City",
+      active_catalog_count: 4, tracked_inventory_count: 2, low_stock_items: [],
+      active_employee_count: 1, closed_shift_count: 3, billing: null,
+      onboarding: { tenant_id: "tenant-1", completed_count: 0, total_count: 0, steps: [] },
+    };
+    vi.mocked(getDashboardOverview).mockResolvedValue(overview);
+    const { unmount } = render(<MemoryRouter><DashboardView /></MemoryRouter>);
+    expect(await screen.findByRole("img", { name: "Este periodo $1,000.00 contra el periodo anterior $800.00" })).toBeInTheDocument();
+    unmount();
+    const empty = makeStory();
+    empty.summary.net_sales = "0.00";
+    vi.mocked(getDashboardOverview).mockResolvedValue({ ...overview, story: empty, previous_summary: { ...summaryFromStory(empty), net_sales: "0.00" } });
+    render(<MemoryRouter><DashboardView /></MemoryRouter>);
+    await screen.findByTestId("net-sales");
+    expect(screen.queryByRole("img", { name: /contra el periodo anterior/ })).not.toBeInTheDocument();
+  });
+
   it("does not retry rejected overview requests through the legacy report endpoints", async () => {
     vi.mocked(getDashboardOverview).mockRejectedValue(new Error("report access denied"));
     render(<MemoryRouter><DashboardView /></MemoryRouter>);
