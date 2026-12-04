@@ -74,7 +74,10 @@ además de los jobs operativos. No atribuir un porcentaje de ahorro sin medir el
    - los slots independientes, sus versiones/imágenes, SHA/proceso activo y fuente del holder,
      cuando se usa [ADR-030](adr/ADR-030-independent-native-api-slots.md).
 
-   Si algo falta o es incoherente, el release se detiene. La preparación inicial de ADR-030
+   Si algo falta o es incoherente, el release se detiene. Si desde el holder revisado solo cambiaron
+   `package.json` o `package-lock.json` de `deploy/cloudflare-native`, el release construye el holder
+   desde ambos commits y continúa solo si el resultado es idéntico byte a byte
+   ([ADR-051](adr/ADR-051-holder-nativo-por-build-identico.md)). La preparación inicial de ADR-030
    añade sólo entrypoints privados y conserva la imagen/proceso legado; se captura su estado
    estable antes de publicar una API candidata. El ensayo productivo y sus límites están
    registrados en [continuidad observada](#continuidad-observada-y-pendiente).

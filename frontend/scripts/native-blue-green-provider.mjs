@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { nextSlot, slotWorker, SLOT_APPLICATIONS } from "./native-slots.mjs";
 import { exactResourceType } from "./cloudflare-container-provider.mjs";
 import { fetchReadinessGet, ReadinessFetchError } from "./readiness-fetch.mjs";
+import { nativeHolderBuildsMatch } from "./native-holder-build.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const directory = path.join(root, "deploy/cloudflare-backend");
@@ -20,6 +21,11 @@ const coreFiles = ["deploy/cloudflare-native/entry.mjs", "deploy/cloudflare-nati
   "deploy/cloudflare-native/package.json", "deploy/cloudflare-native/package-lock.json",
   "deploy/public-images.mjs", "deploy/native-handoff.mjs", "deploy/controller-update-recovery.mjs",
   "deploy/stripe-runtime-ids.mjs"];
+// Dependency manifests reach the holder only through its build. A change limited
+// to them is accepted when the holder built from both commits is byte-identical
+// (ADR-051); any change to the holder's own sources still needs a migration.
+const coreDependencyFiles = ["deploy/cloudflare-native/package.json", "deploy/cloudflare-native/package-lock.json"];
+const coreSourceFiles = coreFiles.filter(file => !coreDependencyFiles.includes(file));
 // The CLI routing comparator is not imported by the shared settings holder.
 // New signup settings have their own private entrypoint; changing them never
 // redeploys the serving API or the incumbent settings/rate-limit controller.
@@ -75,7 +81,8 @@ export function validateNativeSlots(input) {
 export function nativeBlueGreenProvider({ run, env, fetcher = globalThis.fetch,
   wait = ms => new Promise(resolve => globalThis.setTimeout(resolve, ms)), now = Date.now,
   onCandidateReady = () => {},
-  git = args => execFileSync("git", args, { cwd: root, stdio: "pipe", encoding: "utf8" }) }) {
+  git = args => execFileSync("git", args, { cwd: root, stdio: "pipe", encoding: "utf8" }),
+  holderBuildsMatch = (sourceSha, targetSha) => nativeHolderBuildsMatch({ sourceSha, targetSha, run, git }) }) {
   const cf = async (args, capture = false, commandEnv = env, native = false) => {
     const base = native ? nativeDirectory : directory;
     return run(process.execPath, [path.join(base, "node_modules/cf/bin/cf"), ...args],
@@ -230,8 +237,14 @@ export function nativeBlueGreenProvider({ run, env, fetcher = globalThis.fetch,
       if (core.exports?.NativeSettings?.type === "worker") {
         const source = text(core, "KOVA_NATIVE_CORE_SOURCE_SHA");
         if (!shaPattern.test(source ?? "")) throw new Error("Native settings source identity missing");
-        try { git(["diff", "--quiet", source, sourceSha, "--", ...coreFiles]); }
-        catch { throw new Error("Shared native settings/rate-limit changes require a separate control-plane migration"); }
+        const changed = files => {
+          try { git(["diff", "--quiet", source, sourceSha, "--", ...files]); return false; }
+          catch { return true; }
+        };
+        if (changed(coreSourceFiles)
+            || (changed(coreDependencyFiles) && !await holderBuildsMatch(source, sourceSha))) {
+          throw new Error("Shared native settings/rate-limit changes require a separate control-plane migration");
+        }
         await prepareSignupSettings();
         return;
       }
