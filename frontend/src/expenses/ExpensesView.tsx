@@ -2,7 +2,10 @@ import { useOptionalAuth } from "@/auth/useAuth";
 import { hasPlanFeature } from "@/billing/entitlements";
 import { PlanFeatureNotice } from "@/billing/PlanFeatureNotice";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { BarChart3, CalendarDays, Pencil, Plus, ReceiptText, Trash2, WalletCards } from "lucide-react";
+import {
+  BarChart3, Building2, Landmark, Megaphone, Pencil, Percent, Plus, ReceiptText, Trash2, Truck, Users, WalletCards, Wrench, Zap,
+  type LucideIcon,
+} from "lucide-react";
 
 import { useFeature } from "@/auth/useFeature";
 import { EXPENSES_MANAGE_PERMISSION, usePermission } from "@/auth/permissions";
@@ -20,7 +23,7 @@ import { ViewEmpty, ViewError, ViewPermissionDenied } from "@/components/ui/view
 import { ViewHeader } from "@/components/ui/view-header";
 import { ViewLayout } from "@/components/ui/view-layout";
 import { useTenantTimezone } from "@/hooks/useTenantTimezone";
-import { currentMonthStartInTimezone, todayInTimezone } from "@/i18n/date";
+import { currentMonthStartInTimezone, formatDayWithWeekday, todayInTimezone } from "@/i18n/date";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { copy } from "@/i18n/messages";
 import { formatMoney } from "@/orders/format";
@@ -74,8 +77,9 @@ export default function ExpensesView() {
     return () => { requestIdRef.current += 1; };
   }, [canManage, enabled, load]);
 
+  // Sum in cents, like the category breakdown, so both always agree.
   const total = useMemo(
-    () => expenses.reduce((sum, expense) => sum + Number(expense.amount), 0),
+    () => expenses.reduce((sum, expense) => sum + Math.round(Number(expense.amount) * 100), 0) / 100,
     [expenses],
   );
 
@@ -142,7 +146,7 @@ export default function ExpensesView() {
         <Button variant="outline" disabled={!startDate || !endDate} onClick={() => void load()}>{copy.expenses.apply}</Button>
       </div>
 
-      {!loading && !error ? <Card className="overflow-hidden border-kova-blue/20 bg-kova-blue/[0.03]">
+      {!loading && !error ? <Card className="overflow-hidden border-kova-blue/20">
         <CardContent className="flex items-center gap-4 p-5">
           <div className="flex h-11 w-11 items-center justify-center rounded-kova-md bg-kova-blue/10 text-kova-blue"><WalletCards className="h-5 w-5" /></div>
           <div><p className="text-xs font-medium uppercase tracking-wide text-kova-tertiary">{copy.expenses.periodTotal}</p><p className="text-2xl font-bold tabular-nums text-kova-ink">{formatMoney(total)}</p><p className="text-xs text-kova-muted">{copy.expenses.records(expenses.length)}</p></div>
@@ -157,8 +161,8 @@ export default function ExpensesView() {
         <div className="divide-y divide-kova-border rounded-kova-lg border-[0.5px] border-kova-border bg-white shadow-kova-card">
           {expenses.map((expense) => (
             <article key={expense.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-kova-md bg-kova-mist text-kova-blue"><CalendarDays className="h-4 w-4" /></div>
-              <div className="min-w-0 flex-1"><p className="font-semibold text-kova-ink">{copy.expenses.categories[expense.category]}</p><p className="text-sm text-kova-muted">{expense.expense_date}{expense.note ? ` · ${expense.note}` : ""}</p></div>
+              <ExpenseCategoryIcon category={expense.category} />
+              <div className="min-w-0 flex-1"><p className="font-semibold text-kova-ink">{copy.expenses.categories[expense.category]}</p><p className="text-sm text-kova-muted">{formatDayWithWeekday(expense.expense_date)}{expense.note ? ` · ${expense.note}` : ""}</p></div>
               <p className="text-lg font-bold tabular-nums text-kova-ink">{formatMoney(expense.amount)}</p>
               <div className="flex gap-1 self-end sm:self-auto"><Button variant="ghost" size="icon" aria-label={copy.expenses.edit} onClick={() => setEditing(expense)}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label={copy.expenses.delete} onClick={() => setDeleting(expense)}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>
             </article>
@@ -169,6 +173,29 @@ export default function ExpensesView() {
       {editing && (editing !== "new" || canCreate) ? <ExpenseDialog timezone={timezone} expense={editing === "new" ? null : editing} busy={busy} onCancel={() => setEditing(null)} onSave={save} /> : null}
       <ConfirmDialog open={deleting !== null} title={copy.expenses.deleteTitle} description={copy.expenses.deleteBody} confirmLabel={copy.expenses.deleteConfirm} busy={busy} onCancel={() => setDeleting(null)} onConfirm={() => void remove()} />
     </ViewLayout>
+  );
+}
+
+const categoryIcons: Record<ExpenseCategory, LucideIcon> = {
+  renta: Building2,
+  nomina: Users,
+  servicios: Zap,
+  transporte: Truck,
+  mantenimiento: Wrench,
+  marketing: Megaphone,
+  comisiones: Percent,
+  impuestos: Landmark,
+  otro: ReceiptText,
+};
+
+/** Decorative: the category name is always written next to it. */
+export function ExpenseCategoryIcon({ category }: { category: ExpenseCategory }) {
+  const Icon = categoryIcons[category] ?? ReceiptText;
+  return (
+    <div data-testid="expense-category-icon" data-category={category} aria-hidden="true"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-kova-md bg-kova-mist text-kova-blue">
+      <Icon className="h-4 w-4" />
+    </div>
   );
 }
 

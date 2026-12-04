@@ -11,7 +11,9 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { FileText, Plus } from "lucide-react";
+import { CalendarClock, FileText, Plus } from "lucide-react";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { InitialsAvatar } from "@/components/visual";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useLinkedRecord } from "@/operationsQueue/useLinkedRecord";
 import {
@@ -588,20 +590,26 @@ function QuotesWorkspace({ identity, businessName, canCreate }: { identity: Work
                   identity={identity}
                   quoteId={quote.id}
                 />
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <h3 className="break-words font-semibold">
+                <div className="space-y-2">
+                  <div className="flex items-start gap-3">
+                    <InitialsAvatar name={quote.customer_name} />
+                    <h3 className="min-w-0 flex-1 break-words font-semibold">
                       {quote.folio} · {quote.customer_name}
                     </h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Vigencia:{" "}
-                      {new Date(quote.expires_at).toLocaleString("es-MX")}
-                    </p>
-                    <span className="mt-2 inline-block rounded-full bg-muted px-2 py-1 text-xs">
-                      {statusLabel[quote.status]}
-                    </span>
+                    <p className="text-lg font-semibold tabular-nums">{money(quote.total_amount)}</p>
                   </div>
-                  <p className="font-semibold">{money(quote.total_amount)}</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:pl-12">
+                    <StatusBadge
+                      domain="quote"
+                      value={quote.status}
+                      label={statusLabel[quote.status]}
+                    />
+                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      Vigencia:{" "}
+                      {new Date(quote.expires_at).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}
+                    </p>
+                  </div>
                 </div>
                 <details className="rounded-xl bg-muted p-4 text-sm">
                   <summary className="cursor-pointer font-medium">

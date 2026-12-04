@@ -80,6 +80,20 @@ describe("ExpensesView", () => {
     expect(screen.getByText(/Recibo de luz/)).toBeInTheDocument();
   });
 
+  it("marks each expense with its category icon and a readable date", async () => {
+    const row = (id: string, category: string, expense_date: string) => ({
+      id, category, amount: "100.00", expense_date, note: null,
+      created_by_user_id: "user-1", created_at: "2026-07-10T12:00:00Z", updated_at: "2026-07-10T12:00:00Z",
+    });
+    (listExpenses as Mock).mockResolvedValue([row("a", "renta", "2026-07-01"), row("b", "nomina", "2026-07-10")]);
+    renderView();
+    const icons = await screen.findAllByTestId("expense-category-icon");
+    expect(icons.map(icon => icon.dataset.category)).toEqual(["renta", "nomina"]);
+    for (const icon of icons) expect(icon).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("Mié 1 jul")).toBeInTheDocument();
+    expect(screen.queryByText("2026-07-01")).not.toBeInTheDocument();
+  });
+
   it("ranks the period's expenses by category with exact cent totals", async () => {
     const row = (id: string, category: string, amount: string) => ({
       id, category, amount, expense_date: "2026-07-10", note: null,

@@ -464,3 +464,17 @@ it("clears the verified source on manual customer change without writing", async
   expect(screen.queryByRole("option", { name: linkedOpportunity.title })).not.toBeInTheDocument();
   expect(fetchMock.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
 });
+
+it("shows each proposal's status as a badge with its icon, not a bare label", async () => {
+  fetchMock.mockImplementation(async (url) =>
+    String(url).includes("/customers?")
+      ? json([customer])
+      : String(url).endsWith("/catalog/products")
+        ? json([product])
+        : json({ items: [{ ...quote, status: "expired" }], total: 1 }),
+  );
+  mount();
+  const badge = await screen.findByText("Vencida");
+  expect(badge).toHaveTextContent(/^Vencida$/);
+  expect(badge.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+});
