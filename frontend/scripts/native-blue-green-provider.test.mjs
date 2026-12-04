@@ -370,6 +370,28 @@ test("first bootstrap preserves the legacy image, process, public offer and data
     } });
   await assert.rejects(changedSignup.prepare({}), /Private signup settings changes require a reviewed control-plane migration/);
   assert.equal(commands.length, before, "private settings changes must not redeploy either protected holder");
+  // Dependency manifests alone: accepted only when both commits build the same holder.
+  const manifestsOnly = args => {
+    if (args[0] === "diff" && args.includes("deploy/cloudflare-native/package-lock.json")) throw new Error("changed lock");
+    return target;
+  };
+  const compared = [];
+  const sameBuild = nativeBlueGreenProvider({ run, env: { GITHUB_SHA: target }, fetcher, git: manifestsOnly,
+    holderBuildsMatch: async (...shas) => { compared.push(shas); return true; } });
+  await sameBuild.prepare({});
+  assert.deepEqual(compared, [[target, target]]);
+  assert.equal(commands.filter(item => item.args.includes("kova-backend")).length, 2,
+    "an identical holder build must not redeploy the installed holder");
+  const differentBuild = nativeBlueGreenProvider({ run, env: { GITHUB_SHA: target }, fetcher, git: manifestsOnly,
+    holderBuildsMatch: async () => false });
+  await assert.rejects(differentBuild.prepare({}), /separate control-plane migration/);
+  const sourceAndManifests = nativeBlueGreenProvider({ run, env: { GITHUB_SHA: target }, fetcher,
+    git: args => {
+      if (args[0] === "diff" && args.includes("deploy/cloudflare-native/rate-limit.mjs")) throw new Error("changed source");
+      return target;
+    },
+    holderBuildsMatch: async () => assert.fail("holder sources never fall back to a build comparison") });
+  await assert.rejects(sourceAndManifests.prepare({}), /separate control-plane migration/);
 });
 
 for (const scenario of ["fresh", "already_present", "appeared", "foreign_identity", "unavailable"]) {
