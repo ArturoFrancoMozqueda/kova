@@ -28,4 +28,5 @@ it("covers appointment, purchase, stock and role states shown in the app", () =>
   for (const value of ["pending", "partial", "received", "cancelled"]) expect(semanticIcons.purchase).toHaveProperty(value);
   for (const value of ["low", "out"]) expect(semanticIcons.stock).toHaveProperty(value);
   for (const value of ["owner", "manager", "cashier", "staff"]) expect(semanticIcons.role).toHaveProperty(value);
+  for (const value of ["draft", "sent", "accepted", "expired", "cancelled"]) expect(semanticIcons.quote).toHaveProperty(value);
 });
