@@ -59,6 +59,7 @@ export const adminNavItems: NavItem[] = [
   { to: "/reconciliation", label: copy.nav.reconciliation, icon: <WalletCards className="h-4.5 w-4.5" />, group: "business" },
   { to: "/replenishment", label: copy.nav.replenishment, icon: <Package className="h-4.5 w-4.5" />, group: "business", permission: INVENTORY_ADJUST_PERMISSION },
   { to: "/settings", label: copy.app.settings, icon: <Settings className="h-4.5 w-4.5" />, group: "business" },
+  { to: "/settings/channels", label: copy.nav.channels, icon: <MessagesSquare className="h-4.5 w-4.5" />, group: "business" },
   { to: "/settings/billing", label: copy.billingView.title, icon: <CreditCard className="h-4.5 w-4.5" />, group: "business", permission: "billing.view" },
 ];
 
@@ -90,6 +91,7 @@ export type NavigationGates = {
   advancedReports: boolean;
   marginReportsEnabled: boolean;
   customerOrdersEnabled: boolean;
+  channelsAvailable: boolean;
 };
 
 /**
@@ -106,6 +108,7 @@ export function visibleNavItems(gates: NavigationGates): NavItem[] {
   return items.filter((item) => {
     if (gates.commercialBlocked) return item.to === "/settings/billing" && can(BILLING_VIEW_PERMISSION);
     if (item.to === "/loyalty" && gates.role !== "owner") return false;
+    if (item.to === "/settings/channels" && !gates.channelsAvailable) return false;
     if (item.to === "/assistant" && (!gates.assistantEnabled || !gates.advancedReports)) return false;
     if (item.to === "/replenishment" && !gates.advancedReports) return false;
     if (item.permission === CUSTOMERS_VIEW_PERMISSION && !can(CUSTOMERS_VIEW_PERMISSION)) return false;

@@ -23,8 +23,11 @@ global sigue siendo obligatorio; activarlo por sí solo nunca abre el alta a otr
 alteran permisos, acceso comercial, conexiones existentes ni entrega de eventos a bindings ya
 verificados. El webhook sin sesión mantiene su límite de coexistencia según la preparación global.
 
-1. `GET /api/v1/messaging/readiness` agrega `signup_available`. Sin configuración completa conserva
-   el flujo asistido y no carga el SDK ni realiza lecturas nuevas desde el cliente.
+1. `GET /api/v1/messaging/readiness` informa `signup_available` y el estado de la sucursal activa.
+   Dueños y gerentes con sesión en línea y acceso comercial vigente encuentran **Canales del
+   negocio** bajo **Configuración** y al buscar «WhatsApp» cuando la sucursal puede iniciar el alta
+   o ya tiene una conexión configurada. La pantalla conserva el flujo asistido cuando falta
+   configuración y sólo carga el SDK al preparar una autorización disponible.
 2. `GET /api/v1/messaging/onboarding` devuelve disponibilidad, capacidad de administración y estado;
    sólo entrega los IDs públicos del SDK al dueño autorizado. Nunca entrega credenciales.
 3. El dueño pulsa **Conectar WhatsApp**. Se carga el SDK oficial sin registro automático de eventos

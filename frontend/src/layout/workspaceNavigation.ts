@@ -20,7 +20,7 @@ export const workspaceGroups: readonly { id: WorkspaceGroupId; paths: readonly s
   { id: "customers", paths: ["/customers", "/appointments", "/loyalty", "/cupones", "/crm", "/inbox", "/service-cases", "/followups"] },
   { id: "operation", paths: ["/operations-queue", "/catalog", "/inventory", "/purchasing", "/replenishment"] },
   { id: "analysis", paths: ["/reports", "/expenses", "/reconciliation", "/assistant"] },
-  { id: "settings", paths: ["/settings", "/automations", "/settings/billing", "/settings/integrations", "/settings/channels"] },
+  { id: "settings", paths: ["/settings", "/settings/channels", "/automations", "/settings/billing", "/settings/integrations"] },
 ];
 
 export function workspaceGroupForPath(pathname: string): WorkspaceGroupId | undefined {

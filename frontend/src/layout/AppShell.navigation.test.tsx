@@ -45,13 +45,13 @@ beforeEach(() => {
   auth.state.user.id = "user-a";
   auth.state.user.role = "owner";
   auth.state.sessionMode = "online";
-  Object.assign(auth.state, { authMethod: undefined, quickSwitchDevice: undefined });
+  Object.assign(auth.state, { authMethod: undefined, quickSwitchDevice: undefined, commercialAccess: undefined });
   deniedPermissions.clear();
   features.customer_orders = false;
   features.margin_reports = false;
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: true,
     addEventListener: vi.fn(), removeEventListener: vi.fn() })));
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ enabled: false }))));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ enabled: false })));
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -91,7 +91,7 @@ describe("simple task navigation and complete discovery", () => {
     expect(search).toHaveFocus();
     expect(navigation().getByRole("button", { name: "Productos y operación" })).toBeVisible();
     await act(async () => {});
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
     expect(window.localStorage.getItem("kova-sidebar-groups-v1")).toBeNull();
   });
 
@@ -231,6 +231,55 @@ describe("simple task navigation and complete discovery", () => {
     expect(paths).not.toContain("/settings/channels");
     expect(nav.getByRole("link", { name: "Compras y proveedores" }).querySelector("span[aria-hidden]")).not.toHaveClass("truncate");
     await act(async () => {});
+  });
+
+  it.each([
+    ["owner", { signup_available: true, status: "not_connected" }],
+    ["manager", { signup_available: false, status: "connected" }],
+  ])("lets %s open eligible WhatsApp settings from the menu and search", async (role, readiness) => {
+    auth.state.user.role = role;
+    vi.mocked(fetch).mockImplementation(async url => Response.json(
+      url === "/api/v1/messaging/readiness" ? readiness : { enabled: false },
+    ));
+    host("/inbox");
+    fireEvent.click(navigation().getByRole("button", { name: "Configuración" }));
+    const navLink = await navigation().findByRole("link", { name: "Canales del negocio" });
+    expect(navLink).toHaveAttribute("href", "/settings/channels");
+    fireEvent.click(navigation().getByRole("button", { name: "Configuración" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar sección" }), { target: { value: "WhatsApp" } });
+    fireEvent.click(navigation().getByRole("link", { name: "Canales del negocio" }));
+    expect(screen.getByLabelText("Ruta actual")).toHaveTextContent("/settings/channels");
+    expect(navigation().getByRole("link", { name: "Canales del negocio" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it.each([
+    { role: "cashier", session: {} },
+    { role: "owner", session: { sessionMode: "offline" } },
+    { role: "owner", session: { authMethod: "pin" } },
+    { role: "owner", session: { commercialAccess: { allowed: false } } },
+  ])("skips the channel lookup without eligible access: %o", async ({ role, session }) => {
+    auth.state.user.role = role;
+    Object.assign(auth.state, session);
+    host();
+    await act(async () => {});
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContain("/api/v1/messaging/readiness");
+    expect(navigation().queryByRole("link", { name: "Canales del negocio" })).toBeNull();
+  });
+
+  it("discards a late channel response from the previous business", async () => {
+    let finishPrevious!: (response: Response) => void;
+    const previousResponse = new Promise<Response>(resolve => { finishPrevious = resolve; });
+    vi.mocked(fetch).mockImplementation(async (url, options) => {
+      if (url !== "/api/v1/messaging/readiness") return Response.json({ enabled: false });
+      return new Headers(options?.headers).get("X-Kova-Expected-Tenant") === "tenant-a"
+        ? previousResponse : Response.json({ signup_available: false, status: "not_connected" });
+    });
+    const view = host();
+    auth.state.tenantId = "tenant-b";
+    view.rerender(shell());
+    await act(async () => finishPrevious(Response.json({ signup_available: true })));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar sección" }), { target: { value: "Canales" } });
+    expect(navigation().queryByRole("link", { name: "Canales del negocio" })).toBeNull();
   });
 
   it("opens the current category for deep links and navigation from content", async () => {
@@ -403,7 +452,7 @@ describe("simple task navigation and complete discovery", () => {
       expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(href);
     }
     await act(async () => {});
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("never offers creation without both parent access and create permission, or owner-only employee settings to managers", async () => {
