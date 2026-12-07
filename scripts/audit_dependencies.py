@@ -3,14 +3,12 @@
 
 Python advisories of any severity and unremediated npm HIGH/CRITICAL findings block CI.
 Image scans include unfixed HIGH/CRITICAL OS and language vulnerabilities.
-Raw advisories are retained. The exact, expiring native OpenSSL remediation is
-verified separately. Network/tool/report errors fail closed.
+Raw advisories are retained. Network/tool/report errors fail closed.
 """
 
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import os
 import re
@@ -21,9 +19,6 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-_OPENSSL_SPEC = importlib.util.spec_from_file_location("kova_native_openssl", ROOT / "scripts/native_openssl.py")
-native_openssl = importlib.util.module_from_spec(_OPENSSL_SPEC)
-_OPENSSL_SPEC.loader.exec_module(native_openssl)
 NPM_LOCKS = (
     "frontend/package-lock.json",
     "deploy/cloudflare/package-lock.json",
@@ -140,33 +135,6 @@ def image_report_passed(report: Path) -> bool:
         return False
 
 
-def verify_native_openssl(image: str, report: Path, output: Path) -> bool:
-    try:
-        raw = json.loads(report.read_text())
-        if (raw["SchemaVersion"] != 2 or raw["ArtifactType"] != "container_image"
-                or not {"os-pkgs", "lang-pkgs"} <= {item["Class"] for item in raw["Results"]}):
-            return False
-        advisories = native_openssl.reviewed_advisories(raw)
-        if not advisories:
-            return False
-        probe = subprocess.run([
-            "docker", "run", "--rm", "--pull=never", "--network=none", "--read-only",
-            "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=64",
-            "--memory=256m", "--entrypoint", "/usr/local/bin/python3", image, "-I", "-c",
-            native_openssl.PROBE, native_openssl.PACKAGE, native_openssl.VERSION, native_openssl.SOURCE_SHA256,
-        ], cwd=ROOT, check=True, capture_output=True, text=True, timeout=30)
-        evidence = json.loads(probe.stdout)
-        if (evidence["package_version"] != native_openssl.VERSION or evidence["quic"] is not False
-                or not re.fullmatch(r"[a-f0-9]{64}", evidence["libssl_sha256"])):
-            return False
-        evidence.update(image=image, covered=advisories, expires_at=native_openssl.REVIEW_EXPIRES.isoformat())
-        (output / "native-openssl-decision.json").write_text(json.dumps(evidence, indent=2) + "\n")
-        print(f"Verified QUIC is absent from the scanned native image for {', '.join(advisories)}")
-        return True
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
-        return False
-
-
 def audit_python(output: Path) -> bool:
     success = True
     for index, (source, pins) in enumerate(python_pins().items()):
@@ -245,10 +213,7 @@ def audit_image(name: str, image: str, output: Path) -> bool:
                 "--volume", "kova-trivy-cache:/root/.cache/trivy",
                 "--entrypoint", "/bin/sh", TRIVY, "-c", program,
             ], cwd=ROOT, stdin=stream, stdout=result, check=False)
-        if scan.returncode == 0:
-            return image_report_passed(report)
-        return (scan.returncode == TRIVY_FINDINGS_EXIT and name == "native"
-                and verify_native_openssl(image_id, report, output))
+        return scan.returncode == 0 and image_report_passed(report)
 
 
 def main() -> None:

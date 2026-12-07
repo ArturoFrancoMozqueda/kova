@@ -22,8 +22,9 @@ export function RoleAccessPreview({ role, roleLabel }: { role: string; roleLabel
     can: (permission) => permissions.has(permission),
     offline: false,
     commercialBlocked: false,
-    // The assistant depends on a separate live check; it is never shown as a promise here.
+    // Live availability depends on the person's session and operating branch.
     assistantEnabled: false,
+    channelsAvailable: false,
     advancedReports: hasPlanFeature(access, "advanced_reports"),
     marginReportsEnabled,
     customerOrdersEnabled,

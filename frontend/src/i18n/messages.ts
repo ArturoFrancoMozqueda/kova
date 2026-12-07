@@ -2569,7 +2569,7 @@ export const copy = {
     quotes: "Cotizaciones",
     automations: "Reglas de tareas",
     publicCatalog: "Catálogo público",
-    channels: "Canales",
+    channels: "Canales del negocio",
     reconciliation: "Conciliación de depósitos",
     replenishment: "Reposición",
     createOrder: "Crear pedido",

@@ -1,4 +1,6 @@
 import { hasPlanFeature } from "@/billing/entitlements";
+import { useOperationsRequest } from "@/automations/workspace";
+import { getActiveBranchId } from "@/branches/activeBranch";
 import { BranchSelector } from "@/branches/BranchSelector";
 import { AssistantCompanion } from "@/assistant/AssistantCompanion";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
@@ -36,6 +38,7 @@ import { cn } from "@/lib/utils";
 import { usePresence } from "@/lib/usePresence";
 import { avatarColorFor } from "@/lib/avatarColor";
 import { OfflineIndicator } from "@/offline/OfflineIndicator";
+import { useIsOnline } from "@/offline/useSyncQueue";
 import { TenantBrandMark } from "@/components/brand/TenantBrandMark";
 import { BillingBanner } from "@/billing/BillingBanner";
 import { EmailVerificationBanner } from "@/auth/EmailVerificationBanner";
@@ -121,6 +124,8 @@ export default function AppShell() {
   const userEmail = state.status === "authenticated" ? state.user.email : "";
   const userRole = state.status === "authenticated" ? state.user.role : "";
   const isOfflineSession = state.status === "authenticated" && state.sessionMode === "offline";
+  const pinSession = state.status === "authenticated" && state.authMethod === "pin";
+  const isOnline = useIsOnline();
   const canCreateCustomerOrders = usePermission(CUSTOMER_ORDER_CREATE_PERMISSION)
     && hasPlanFeature(state.status === "authenticated" ? state.commercialAccess : undefined, "customer_orders");
   const advancedReports = hasPlanFeature(state.status === "authenticated" ? state.commercialAccess : undefined, "advanced_reports");
@@ -129,6 +134,13 @@ export default function AppShell() {
   const customerOrdersEnabled = useFeature("customer_orders");
   const assistantIdentity = state.status === "authenticated" && state.sessionMode === "online" && isAdminRole(state.user.role)
     ? `${state.tenantId}:${state.user.id}:${state.user.role}` : null;
+  const tenantId = state.status === "authenticated" ? state.tenantId : "";
+  const userId = state.status === "authenticated" ? state.user.id : "";
+  const branchId = tenantId ? getActiveBranchId(tenantId, userId) : "";
+  const channelsIdentity = assistantIdentity && isOnline && !commercialBlocked && !pinSession
+    ? `${assistantIdentity}:${branchId}` : null;
+  const [channelsAvailableFor, setChannelsAvailableFor] = useState<string | null>(null);
+  const readChannel = useOperationsRequest("/api/v1/messaging/readiness", { tenantId, userId, branchId });
   const loadingViewName = (() => {
     const path = location.pathname;
     if (path.startsWith("/customers")) return "Clientes";
@@ -145,7 +157,7 @@ export default function AppShell() {
     if (path.startsWith("/reconciliation")) return "Conciliación de depósitos";
     if (path.startsWith("/replenishment")) return "Reposición";
     if (path.startsWith("/settings/public-catalog")) return "Catálogo público";
-    if (path.startsWith("/settings/channels")) return "Canales";
+    if (path.startsWith("/settings/channels")) return copy.nav.channels;
     if (path.startsWith("/purchasing")) return "Compras y proveedores";
     if (path.startsWith("/settings/integrations")) return copy.nav.integrations;
     if (path.startsWith("/register") || path === "/caja") return copy.register.title;
@@ -172,6 +184,20 @@ export default function AppShell() {
     return () => controller.abort();
   }, [assistantIdentity, commercialBlocked, advancedReports]);
 
+  useEffect(() => {
+    setChannelsAvailableFor(null);
+    if (!channelsIdentity) return;
+    let active = true;
+    void readChannel<{ signup_available?: boolean; status: string }>()
+      .then(readiness => {
+        if (active && (readiness.signup_available === true || readiness.status === "connected")) {
+          setChannelsAvailableFor(channelsIdentity);
+        }
+      })
+      .catch(() => { /* Optional navigation never blocks the rest of the workspace. */ });
+    return () => { active = false; };
+  }, [channelsIdentity, readChannel]);
+
   const sessionPermissions: Record<string, boolean> = {
     [REPORTS_VIEW_ALL_PERMISSION]: usePermission(REPORTS_VIEW_ALL_PERMISSION),
     [BILLING_VIEW_PERMISSION]: usePermission(BILLING_VIEW_PERMISSION),
@@ -182,7 +208,6 @@ export default function AppShell() {
     [APPOINTMENTS_OPERATE_PERMISSION]: usePermission(APPOINTMENTS_OPERATE_PERMISSION),
   };
   // A quick cashier PIN session never reaches administration (ADR-048).
-  const pinSession = state.status === "authenticated" && state.authMethod === "pin";
   const PASSWORD_ONLY_PATHS = new Set(["/settings", "/settings/billing", "/settings/integrations", "/settings/public-catalog"]);
   const filteredNavItems = visibleNavItems({
     role: userRole,
@@ -193,6 +218,7 @@ export default function AppShell() {
     advancedReports,
     marginReportsEnabled,
     customerOrdersEnabled,
+    channelsAvailable: channelsIdentity !== null && channelsAvailableFor === channelsIdentity,
   }).filter((item) => !pinSession || !PASSWORD_ONLY_PATHS.has(item.to));
   const operationNavItems = ["/register", "/dashboard", "/operations-queue", "/customers", "/orders", "/shifts", "/pedidos", "/appointments"]
     .flatMap(path => filteredNavItems.filter(item => item.to === path && item.group === "operation"));

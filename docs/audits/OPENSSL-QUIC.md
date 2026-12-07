@@ -4,6 +4,13 @@ Expediente de las renovaciones de la decisión de [ADR-039](../adr/ADR-039-opens
 bajo [ADR-049](../adr/ADR-049-renovacion-semanal-openssl-sin-quic.md). Cada renovación dura como
 máximo siete días y registra la evidencia que la justifica.
 
+## Cierre del 7 de diciembre de 2026
+
+Debian publicó la revisión `3.5.10-1~deb13u1` en trixie-security. El aviso confirma la
+corrección de los dos hallazgos que originaron la compilación local. La imagen toma el paquete
+firmado mediante `apt`, exige como mínimo esa revisión y conserva el inventario del paquete para
+Trivy. [Aviso de Debian](https://security-tracker.debian.org/tracker/DSA-6682-1) · [ADR-052](../adr/ADR-052-openssl-firmado-debian.md)
+
 ## Revisión del 30 de noviembre de 2026
 
 - **Paquete compilado:** sin cambios: `libssl3t64` `3.5.9-1~deb13u1` con `no-quic`, fuente fijada

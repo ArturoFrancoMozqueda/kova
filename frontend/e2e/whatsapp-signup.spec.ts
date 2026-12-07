@@ -87,12 +87,22 @@ for (const width of [390, 1440]) for (const coexistence of [false, true]) {
         callback({authResponse:{code:'synthetic-code'}});
       }};window.fbAsyncInit?.();`,
     }));
-    await page.goto("/settings/channels");
+    await page.goto("/inbox");
+    if (width < 1280) await page.getByRole("button", { name: "Abrir menú de navegación" }).first().click();
+    const nav = page.getByRole("navigation", { name: "Navegación de la cuenta" });
+    if (coexistence) await page.getByRole("searchbox", { name: "Buscar sección" }).fill("WhatsApp");
+    else await nav.getByRole("button", { name: "Configuración" }).click();
+    await nav.getByRole("link", { name: "Canales del negocio" }).click();
+    await expect(page).toHaveURL(/\/settings\/channels$/);
+    if (width < 1280) {
+      await expect(page.getByRole("button", { name: "Abrir menú de navegación" }).first())
+        .toHaveAttribute("aria-expanded", "false");
+    }
     await page.getByRole("button", { name: "Conectar WhatsApp", exact: true }).click();
     const authorize = page.getByRole("button", { name: "Autorizar en Meta", exact: true });
     await expect(authorize).toBeVisible();
     expect(finishCalls).toBe(0);
-    await page.screenshot({ path: `/tmp/kova-whatsapp-${coexistence ? "app" : "new"}-prepared-${width}.png`, fullPage: true });
+    await page.screenshot({ path: `/tmp/kova-whatsapp-${coexistence ? "app" : "new"}-prepared-${width}.png`, fullPage: true, animations: "disabled" });
     await authorize.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Conexión configurada", { exact: true })).toBeVisible();
