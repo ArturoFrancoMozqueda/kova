@@ -3,7 +3,6 @@ import json
 import subprocess
 import tempfile
 import unittest
-from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -152,47 +151,28 @@ class DependencyAuditTests(unittest.TestCase):
         self.assertEqual(scan[scan.index("--volume") + 1], "kova-trivy-cache:/root/.cache/trivy")
         self.assertIn("--interactive", scan)
 
-    def test_native_openssl_review_matches_only_the_exact_unfixed_package_and_cves(self):
-        policy = AUDIT.native_openssl
-        reviewed = policy.REVIEW_EXPIRES - timedelta(seconds=1)
-        finding = {"Severity": "HIGH", "PkgName": policy.PACKAGE, "InstalledVersion": policy.VERSION,
-                   "VulnerabilityID": "CVE-2026-107494"}
-        raw = {"Metadata": {"OS": {"Family": "debian", "Name": "13.7"}}, "Results": [
-            {"Class": "os-pkgs", "Type": "debian", "Vulnerabilities": [finding]},
+    def test_native_openssl_finding_blocks_the_image(self):
+        report = {"SchemaVersion": 2, "ArtifactType": "container_image", "Results": [
+            {"Class": "os-pkgs", "Type": "debian", "Vulnerabilities": [{
+                "Severity": "HIGH", "PkgName": "libssl3t64", "InstalledVersion": "3.5.9-1~deb13u1",
+                "FixedVersion": "3.5.10-1~deb13u1", "VulnerabilityID": "CVE-2026-107494",
+            }]},
+            {"Class": "lang-pkgs"},
         ]}
-        self.assertEqual(policy.reviewed_advisories(raw, reviewed), [finding["VulnerabilityID"]])
-        self.assertEqual(policy.reviewed_advisories(raw, policy.REVIEW_EXPIRES), [])
-        for changes in ({"FixedVersion": "3.5.10"}, {"PkgName": "openssl"}, {"Severity": "CRITICAL"},
-                        {"VulnerabilityID": "CVE-2026-84786"}, {"InstalledVersion": "3.5.7"}):
-            with self.subTest(changes=changes):
-                raw["Results"][0]["Vulnerabilities"] = [finding, finding | changes]
-                self.assertEqual(policy.reviewed_advisories(raw, reviewed), [])
 
-    def test_native_openssl_findings_require_the_scanned_image_to_pass_the_probe(self):
-        policy = AUDIT.native_openssl
-        raw = {"SchemaVersion": 2, "ArtifactType": "container_image", "Results": [
-            {"Class": "os-pkgs"}, {"Class": "lang-pkgs"},
-        ]}
-        report_text = json.dumps(raw)
-        evidence = {"package_version": policy.VERSION, "quic": False, "libssl_sha256": "b" * 64}
-        with tempfile.TemporaryDirectory() as directory, mock.patch.object(
-            policy, "reviewed_advisories", return_value=["CVE-2026-107494"]
-        ), mock.patch.object(AUDIT.subprocess, "run") as run:
+        def scanner(command, **kwargs):
+            if command[:3] == ["docker", "image", "inspect"]:
+                return subprocess.CompletedProcess(command, 0, stdout=IMAGE_ID + "\n")
+            if command[:2] == ["docker", "save"]:
+                Path(command[command.index("--output") + 1]).write_bytes(b"synthetic image tar")
+                return subprocess.CompletedProcess(command, 0)
+            json.dump(report, kwargs["stdout"])
+            return subprocess.CompletedProcess(command, AUDIT.TRIVY_FINDINGS_EXIT)
+
+        with tempfile.TemporaryDirectory() as directory, mock.patch.object(AUDIT.subprocess, "run", scanner):
             output = Path(directory)
-            report = output / "image-native.json"
-            report.write_text(report_text)
-            run.side_effect = subprocess.CalledProcessError(1, "docker")
-            self.assertFalse(AUDIT.verify_native_openssl(IMAGE_ID, report, output))
-            self.assertFalse((output / "native-openssl-decision.json").exists())
-            run.side_effect = None
-            run.return_value = subprocess.CompletedProcess([], 0, stdout=json.dumps(evidence))
-            self.assertTrue(AUDIT.verify_native_openssl(IMAGE_ID, report, output))
-            self.assertIn(IMAGE_ID, run.call_args.args[0])
-            self.assertIn("--network=none", run.call_args.args[0])
-            self.assertEqual(report.read_text(), report_text)
-            decision = json.loads((output / "native-openssl-decision.json").read_text())
-            self.assertEqual(decision["covered"], ["CVE-2026-107494"])
-            self.assertEqual(decision["image"], IMAGE_ID)
+            self.assertFalse(AUDIT.audit_image("native", "synthetic:test", output))
+            self.assertEqual(json.loads((output / "image-native.json").read_text()), report)
 
 
 if __name__ == "__main__":
