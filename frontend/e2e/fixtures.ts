@@ -97,6 +97,17 @@ export const test = base.extend<GuardFixtures>({
             } });
             return;
           }
+          // The sidebar looks up channel availability for administrators. WhatsApp
+          // scenarios override this exact read with their own eligible branch.
+          if (request.method() === "GET" && pathname === "/api/v1/messaging/readiness") {
+            await route.fulfill({ json: {
+              provider: "whatsapp_cloud_api", status: "not_connected", setup_status: "setup_required",
+              account_mode: "not_verified", business_app_implies_cloud_api: false,
+              send_enabled: false, webhook_enabled: false, tenant_mapping_verified: false,
+              signup_available: false, supported_message_types: ["text", "template"], checklist: [],
+            } });
+            return;
+          }
           if (request.method() === "GET" && pathname === "/api/v1/loyalty/program") {
             await route.fulfill({ json: { business_name: "Negocio de prueba", policy: { enabled: false, spend_amount: null, points_per_step: null, version: 0 }, reward: null, enrollment: { enabled: false, version: 0 }, appearance: { color: "#0F1117", use_business_logo: true, version: 0, logo_url: null } } }); return;
           }
