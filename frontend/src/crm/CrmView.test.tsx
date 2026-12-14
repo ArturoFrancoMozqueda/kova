@@ -164,7 +164,7 @@ it("withdraws only the selected channel and purpose after confirmation", async (
   mount();
   fireEvent.click(
     await screen.findByRole("button", {
-      name: "Retirar permiso whatsapp transactional",
+      name: "Retirar permiso de WhatsApp para avisos de pedidos",
     }),
   );
   expect(

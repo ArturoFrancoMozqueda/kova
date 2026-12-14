@@ -4,7 +4,7 @@ import { semanticIcon, type SemanticDomain, type SemanticTone } from "./semantic
 
 const variantByTone: Record<SemanticTone, NonNullable<BadgeProps["variant"]>> = {
   neutral: "secondary",
-  info: "secondary",
+  info: "info",
   success: "success",
   warning: "warning",
   danger: "destructive",

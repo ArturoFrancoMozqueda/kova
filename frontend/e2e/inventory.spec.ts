@@ -182,18 +182,18 @@ test("inventory page supports adjustment, stock take, and threshold UI", async (
 
   // The attention card now takes the owner directly into the corrective flow;
   // it is no longer blue, link-like copy with no action behind it.
-  await page.getByRole("button", { name: "Ajustar stock: Concha" }).click();
+  await page.getByRole("button", { name: "Ajustar existencias: Concha" }).click();
   await page.getByLabel(/cambio de cantidad/i).fill("4");
   await page.getByLabel(/motivo/i).fill("opening_count");
   await page.getByRole("button", { name: /guardar/i }).click();
-  await expect(page.getByText(/stock ajustado/i)).toBeVisible();
+  await expect(page.getByText(/existencias ajustadas/i)).toBeVisible();
 
   await page.getByRole("button", { name: /ajustar/i }).click();
   await page.getByLabel(/cambio de cantidad/i).fill("-2");
   await page.getByLabel(/tipo de salida/i).selectOption("caducidad");
   await page.getByLabel(/^motivo$/i).fill("Caducó en vitrina");
   await page.getByRole("button", { name: /guardar/i }).click();
-  await expect(page.getByText(/stock ajustado/i)).toBeVisible();
+  await expect(page.getByText(/existencias ajustadas/i)).toBeVisible();
   expect(adjustmentBodies[1]).toMatchObject({
     quantity_delta: -2,
     reason: "Caducó en vitrina",

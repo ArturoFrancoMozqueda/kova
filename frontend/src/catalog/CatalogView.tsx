@@ -93,8 +93,11 @@ import {
   Scale,
   ChefHat,
   CookingPot,
+  LayoutGrid,
+  List as ListIcon,
 } from "lucide-react";
 import { SectionHeadingIcon } from "@/components/ui/section-heading-icon";
+import { ActionDisclosure } from "@/components/ui/action-disclosure";
 import { trackFunnelEventOnce } from "@/telemetry/funnel";
 import { cn } from "@/lib/utils";
 
@@ -111,6 +114,36 @@ type Modal =
   | { type: "product-edit"; product: Product };
 
 type ProductSort = "name_asc" | "price_desc" | "price_asc" | "stock_first";
+
+type ProductViewMode = "list" | "gallery";
+// A display preference only (no business or session data), kept per device.
+const PRODUCT_VIEW_KEY = "kova-catalog-product-view";
+
+function readProductView(): ProductViewMode {
+  try {
+    return window.localStorage.getItem(PRODUCT_VIEW_KEY) === "gallery" ? "gallery" : "list";
+  } catch {
+    return "list";
+  }
+}
+
+function saveProductView(value: ProductViewMode) {
+  try {
+    window.localStorage.setItem(PRODUCT_VIEW_KEY, value);
+  } catch {
+    // Private mode or full storage: the choice lasts for this visit only.
+  }
+}
+
+/** Photos feed Caja, the online menu and orders; ingredients appear in none. */
+function needsPhoto(product: Product): boolean {
+  return product.is_active && isSellable(product);
+}
+
+/** Clicks on a row/card open the editor unless they hit one of its controls. */
+function fromControl(event: { target: EventTarget }): boolean {
+  return event.target instanceof Element && event.target.closest("button, a, input, select, textarea, [role=group]") !== null;
+}
 
 // Describes a pending destructive action awaiting confirmation, shared by the
 // catalog view and the modifier panel.
@@ -154,6 +187,12 @@ export default function CatalogView() {
   const [consumptionOption, setConsumptionOption] = useState<{ id: string; name: string } | null>(null);
   const [productSearch, setProductSearch] = useState(() => searchParams.get("search") ?? "");
   const [productSort, setProductSort] = useState<ProductSort>("name_asc");
+  const [productView, setProductViewState] = useState<ProductViewMode>(readProductView);
+  const setProductView = (value: ProductViewMode) => {
+    setProductViewState(value);
+    saveProductView(value);
+  };
+  const [onlyWithoutPhoto, setOnlyWithoutPhoto] = useState(false);
   const [showCostEditor, setShowCostEditor] = useState(false);
   const [showImport, setShowImport] = useState(false);
 
@@ -256,7 +295,8 @@ export default function CatalogView() {
         ? [product.name, product.sku ?? "", product.barcode ?? "", product.description ?? ""]
             .some((value) => value.toLowerCase().includes(query))
         : true;
-      return matchesCategory && matchesSearch;
+      const matchesPhoto = onlyWithoutPhoto ? needsPhoto(product) && !product.image_url : true;
+      return matchesCategory && matchesSearch && matchesPhoto;
     });
 
     return [...filtered].sort((a, b) => {
@@ -267,7 +307,7 @@ export default function CatalogView() {
       }
       return a.name.localeCompare(b.name, "es-MX");
     });
-  }, [loadState, productSearch, productSort, selectedCategoryId]);
+  }, [loadState, onlyWithoutPhoto, productSearch, productSort, selectedCategoryId]);
 
   /* ---- Loading state ---- */
   if (loadState.status === "loading") {
@@ -315,6 +355,40 @@ export default function CatalogView() {
   const { categories } = loadState;
   const activeProducts = loadState.products.filter((product) => product.is_active);
   const trackedProducts = activeProducts.filter((product) => product.track_inventory);
+  const photoBase = loadState.products.filter(needsPhoto);
+  const withPhotoCount = photoBase.filter((product) => product.image_url).length;
+  const withoutPhotoCount = photoBase.length - withPhotoCount;
+  const categoryName = (product: Product) =>
+    categories.find((category) => category.id === product.category_id)?.name ?? null;
+  const openEditor = (product: Product) => setModal({ type: "product-edit", product });
+  const productActions = (product: Product) => (
+    <div className="flex shrink-0 items-center justify-end gap-1">
+      {canUpdate && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="min-h-11 lg:min-h-8"
+          aria-label={`Editar ${product.name}`}
+          onClick={() => openEditor(product)}
+        >
+          <Pencil className="h-4 w-4" aria-hidden="true" />
+          {copy.catalog.editAction}
+        </Button>
+      )}
+      <ActionDisclosure
+        label={copy.catalog.moreActions(product.name)}
+        actions={[
+          { label: copy.catalog.actionStory, icon: <BarChart2 className="h-4 w-4" aria-hidden="true" />, onSelect: () => setStoryProduct(product) },
+          ...(canUpdate && isSellable(product) && !product.track_inventory
+            ? [{ label: copy.catalog.actionRecipe, icon: <ChefHat className="h-4 w-4" aria-hidden="true" />, onSelect: () => setRecipeProduct(product) }]
+            : []),
+          ...(canUpdate && product.track_inventory && !product.track_lots
+            ? [{ label: copy.catalog.actionBatchRecipe, icon: <CookingPot className="h-4 w-4" aria-hidden="true" />, onSelect: () => setBatchRecipeProduct(product) }]
+            : []),
+        ]}
+      />
+    </div>
+  );
   const catalogReady = activeProducts.length > 0;
   const setupNext = activeProducts.length === 0
     ? copy.catalog.setupNextProducts
@@ -609,6 +683,56 @@ export default function CatalogView() {
                 }}
               />
             )}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              {photoBase.length > 0 ? (
+                <div className="flex min-w-0 flex-[1_1_300px] items-center gap-3">
+                  <div className="min-w-[120px] max-w-[220px] flex-1">
+                    <p className="text-sm font-medium tabular-nums">{copy.catalog.photoMeter(withPhotoCount, photoBase.length)}</p>
+                    <div
+                      role="meter"
+                      aria-label={copy.catalog.photoMeterLabel}
+                      aria-valuemin={0}
+                      aria-valuemax={photoBase.length}
+                      aria-valuenow={withPhotoCount}
+                      aria-valuetext={copy.catalog.photoMeter(withPhotoCount, photoBase.length)}
+                      title={copy.catalog.photoMeterHint}
+                      className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-kova-mist"
+                    >
+                      <div
+                        className={cn("h-full rounded-full", withoutPhotoCount === 0 ? "bg-kova-growth" : "bg-kova-blue")}
+                        style={{ width: `${(withPhotoCount / photoBase.length) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                  {(withoutPhotoCount > 0 || onlyWithoutPhoto) && (
+                    <button
+                      type="button"
+                      aria-pressed={onlyWithoutPhoto}
+                      onClick={() => setOnlyWithoutPhoto((value) => !value)}
+                      className={cn(
+                        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-9",
+                        onlyWithoutPhoto
+                          ? "border-kova-ink bg-kova-ink text-white"
+                          : "border-kova-border bg-white text-kova-ink hover:bg-kova-mist",
+                      )}
+                    >
+                      <ImageIcon className="h-4 w-4" aria-hidden="true" />
+                      {copy.catalog.filterNoPhoto(withoutPhotoCount)}
+                      {onlyWithoutPhoto && <XIcon className="h-3.5 w-3.5" aria-hidden="true" />}
+                    </button>
+                  )}
+                </div>
+              ) : <span />}
+              <SegmentedControl
+                ariaLabel={copy.catalog.viewLabel}
+                options={[
+                  { value: "list", label: <span className="inline-flex items-center gap-1.5"><ListIcon className="h-3.5 w-3.5" aria-hidden="true" />{copy.catalog.viewList}</span> },
+                  { value: "gallery", label: <span className="inline-flex items-center gap-1.5"><LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />{copy.catalog.viewGallery}</span> },
+                ] as const}
+                value={productView}
+                onValueChange={setProductView}
+              />
+            </div>
             <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -640,7 +764,18 @@ export default function CatalogView() {
                 </Select>
               </div>
             </div>
-            {visibleProducts.length === 0 && !modal ? (
+            {visibleProducts.length === 0 && !modal && onlyWithoutPhoto ? (
+              <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-kova-lg border border-kova-border bg-kova-mist/40 px-6 py-10 text-center">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-kova-growth">
+                  <ImageIcon className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <p className="text-base font-semibold">{withoutPhotoCount === 0 ? copy.catalog.noPhotoEmptyTitle : copy.catalog.products}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{copy.catalog.noPhotoEmptyBody}</p>
+                <Button size="sm" variant="outline" className="mt-4" onClick={() => setOnlyWithoutPhoto(false)}>
+                  {copy.catalog.allProducts}
+                </Button>
+              </div>
+            ) : visibleProducts.length === 0 && !modal ? (
               <div className="mx-auto flex max-w-md flex-col items-center justify-center rounded-kova-lg border border-kova-border bg-kova-mist/40 px-6 py-10 text-center">
                 <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-white text-kova-blue">
                   <Package className="h-6 w-6" />
@@ -656,14 +791,47 @@ export default function CatalogView() {
                   </div>
                 ) : null}
               </div>
+            ) : productView === "gallery" ? (
+              <ul aria-label={copy.catalog.products} className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+                {visibleProducts.map((product) => (
+                  /* Mouse-only convenience target, like the list row: the
+                     labelled "Editar" button is the keyboard/SR path. */
+                  // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+                  <li
+                    key={product.id}
+                    className={cn(
+                      "flex min-w-0 flex-col rounded-kova-lg border border-kova-border bg-white transition-shadow hover:shadow-kova-card",
+                      canUpdate && "cursor-pointer",
+                    )}
+                    onClick={canUpdate ? (event) => { if (!fromControl(event)) openEditor(product); } : undefined}
+                  >
+                    <div className="overflow-hidden rounded-t-kova-lg">
+                      <ProductThumbnail product={product} variant="tile" placeholder="monogram" />
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 p-3">
+                      <h3 className="line-clamp-2 text-sm font-semibold leading-snug">{product.name}</h3>
+                      <p className="truncate text-xs text-muted-foreground">{categoryName(product) ?? product.sku ?? "\u00a0"}</p>
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span className="text-sm font-bold tabular-nums text-kova-ink">
+                          {isSellable(product) ? formatMoney(product.price_amount) : <Badge variant="secondary">{copy.catalog.ingredientBadge}</Badge>}
+                        </span>
+                        {needsPhoto(product) && !product.image_url && (
+                          <Badge variant="warning">{copy.catalog.noPhotoBadge}</Badge>
+                        )}
+                      </div>
+                      <div className="mt-2 border-t border-kova-border pt-2">{productActions(product)}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             ) : (
-              <div className="-mx-5 overflow-hidden border-t border-kova-border bg-white">
-                <div className="hidden grid-cols-[64px_minmax(180px,2fr)_minmax(120px,1fr)_120px_130px_88px] items-center gap-3 border-b border-kova-border bg-kova-mist/60 px-4 py-3 text-xs font-medium text-kova-muted lg:grid">
+              <div className="-mx-5 border-t border-kova-border bg-white">
+                <div className="hidden grid-cols-[64px_minmax(180px,2fr)_minmax(120px,1fr)_120px_130px_150px] items-center gap-3 border-b border-kova-border bg-kova-mist/60 px-4 py-3 text-xs font-medium text-kova-muted lg:grid">
                   <span aria-hidden="true" />
                   <span>{copy.catalog.products}</span>
                   <span>{copy.catalog.categories}</span>
                   <span className="text-right">Precio</span>
-                  <span className="text-right">{copy.catalog.inventory}</span>
+                  <span className="text-right">{copy.catalog.costColumn}</span>
                   <span className="sr-only">Acciones</span>
                 </div>
                 {visibleProducts.map((product) => (
@@ -674,22 +842,22 @@ export default function CatalogView() {
                   <div
                     key={product.id}
                     className={cn(
-                      "group relative grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3 border-b border-kova-border bg-white p-3 transition-colors last:border-b-0 hover:bg-kova-mist/45 lg:grid-cols-[64px_minmax(180px,2fr)_minmax(120px,1fr)_120px_130px_88px] lg:px-4",
+                      "group relative grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-3 border-b border-kova-border bg-white p-3 transition-colors last:border-b-0 hover:bg-kova-mist/45 lg:grid-cols-[64px_minmax(180px,2fr)_minmax(120px,1fr)_120px_130px_150px] lg:px-4",
                       canUpdate && "cursor-pointer",
                     )}
-                    onClick={canUpdate ? () => setModal({ type: "product-edit", product }) : undefined}
+                    onClick={canUpdate ? (event) => { if (!fromControl(event)) openEditor(product); } : undefined}
                   >
-                    <ProductThumbnail product={product} />
+                    <ProductThumbnail product={product} placeholder="monogram" />
                     <div className="min-w-0">
                       <div className="min-w-0">
-                        <h3 className="font-semibold text-sm truncate">{product.name}</h3>
+                        <h3 className="line-clamp-2 text-sm font-semibold">{product.name}</h3>
                         {product.sku && (
                           <p className="text-xs text-muted-foreground mt-0.5">{product.sku}</p>
                         )}
                       </div>
                     </div>
                     <p className="hidden truncate text-sm text-muted-foreground lg:block">
-                      {categories.find((category) => category.id === product.category_id)?.name ?? "—"}
+                      {categoryName(product) ?? "—"}
                     </p>
                     <span className="text-right text-base font-bold text-kova-blue tabular-nums lg:text-sm lg:text-kova-ink">
                       {isSellable(product) ? formatMoney(product.price_amount) : <Badge variant="secondary">{copy.catalog.ingredientBadge}</Badge>}
@@ -707,62 +875,7 @@ export default function CatalogView() {
                         </Badge>
                       )}
                     </div>
-                    <div className="flex items-center justify-end gap-0.5 opacity-100 lg:opacity-60 lg:group-hover:opacity-100 lg:focus-within:opacity-100 transition-opacity shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-11 w-11 lg:h-8 lg:w-8"
-                          aria-label={copy.productStory.storyButton}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setStoryProduct(product);
-                          }}
-                        >
-                          <BarChart2 className="h-4 w-4" />
-                        </Button>
-                        {canUpdate && isSellable(product) && !product.track_inventory && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-11 w-11 lg:h-8 lg:w-8"
-                            aria-label={copy.recipes.recipeAction(product.name)}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setRecipeProduct(product);
-                            }}
-                          >
-                            <ChefHat className="h-4 w-4" />
-                          </Button>
-                        )}
-                        {canUpdate && product.track_inventory && !product.track_lots && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-11 w-11 lg:h-8 lg:w-8"
-                            aria-label={copy.production.batchRecipeAction(product.name)}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setBatchRecipeProduct(product);
-                            }}
-                          >
-                            <CookingPot className="h-4 w-4" />
-                          </Button>
-                        )}
-                        {canUpdate && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-11 w-11 lg:h-8 lg:w-8"
-                            aria-label={`Editar ${product.name}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setModal({ type: "product-edit", product });
-                            }}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                        )}
-                    </div>
+                    {productActions(product)}
                   </div>
                 ))}
               </div>

@@ -31,7 +31,7 @@ vi.mock("@/components/brand/RealTime", () => ({ CountUp: ({ value }: { value: nu
 it("uses level-two section headings in the loaded dashboard with its real health and action cards", async () => {
   const { container } = render(<MemoryRouter><DashboardView /></MemoryRouter>);
   await screen.findByText("Cobros antes de devoluciones");
-  for (const section of ["Qué hacer ahora", "Tus mejores horas Top 3", "Cómo te pagaron", "Productos top", "Acciones rápidas"]) {
+  for (const section of ["Qué hacer ahora", "Tus mejores horas Top 3", "Cómo te pagaron", "Más vendidos", "Acciones rápidas"]) {
     expect(screen.getByRole("heading", { name: section, level: 2 })).toBeInTheDocument();
   }
   expect((await axe(container, { runOnly: ["heading-order"] })).violations).toEqual([]);

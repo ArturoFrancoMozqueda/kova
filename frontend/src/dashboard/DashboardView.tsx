@@ -30,6 +30,7 @@ import { BusinessHealthCard } from "./BusinessHealthCard";
 import { BusinessActivityRecap } from "./BusinessActivityRecap";
 import { BusinessControlCenter } from "./BusinessControlCenter";
 import { DashboardVisualOverview, DashboardSalesMix } from "./DashboardVisualOverview";
+import { businessHourOf } from "./visualData";
 import { DashboardSkeleton } from "./DashboardSkeleton";
 import { DashboardBranches, DashboardDeviceStatus, DashboardScopeToolbar, DashboardViewLink } from "./DashboardSupervision";
 import type { DashboardControl, DashboardScope, ControlBranch } from "./controlTypes";
@@ -79,6 +80,10 @@ type LoadState =
       yesterday: SalesSummary | null;
       payments: PaymentBreakdown;
       hourly: SalesByHourRow[];
+      /** Comparison period by hour and the last elapsed business hour; only
+       * the overview endpoint returns them. */
+      previousHourly: SalesByHourRow[];
+      throughHour: number | null;
       topProducts: TopProducts;
       hasProducts: boolean;
       trackedInventoryCount: number;
@@ -102,6 +107,8 @@ type PeriodRange = {
   current: { start: string; end: string };
   previous: { start: string; end: string };
   compareLabel: string;
+  /** Label when the previous period is cut at the same elapsed time. */
+  compareSoFarLabel: string;
 };
 
 function periodRanges(period: Period, timezone: string = DEFAULT_TIMEZONE): PeriodRange {
@@ -111,6 +118,7 @@ function periodRanges(period: Period, timezone: string = DEFAULT_TIMEZONE): Peri
       current: { start: today, end: today },
       previous: { start: yesterdayInTimezone(timezone), end: yesterdayInTimezone(timezone) },
       compareLabel: copy.dashboard.vsYesterday,
+      compareSoFarLabel: copy.dashboard.vsYesterdaySoFar,
     };
   }
   if (period === "week") {
@@ -118,12 +126,14 @@ function periodRanges(period: Period, timezone: string = DEFAULT_TIMEZONE): Peri
       current: { start: daysAgoInTimezone(timezone, 6), end: today },
       previous: { start: daysAgoInTimezone(timezone, 13), end: daysAgoInTimezone(timezone, 7) },
       compareLabel: copy.dashboard.vsLastWeek,
+      compareSoFarLabel: copy.dashboard.vsLastWeekSoFar,
     };
   }
   return {
     current: { start: daysAgoInTimezone(timezone, 29), end: today },
     previous: { start: daysAgoInTimezone(timezone, 59), end: daysAgoInTimezone(timezone, 30) },
     compareLabel: copy.dashboard.vsLastMonth,
+    compareSoFarLabel: copy.dashboard.vsLastMonthSoFar,
   };
 }
 
@@ -563,10 +573,16 @@ function AdvancedDashboardView() {
         const story = overview.story;
         if (!story) throw new Error("El análisis no está disponible para este plan.");
         const subscriptionStatus = overview.billing?.subscription?.status;
+        // The current period runs until now: compare it with the previous one
+        // up to the same elapsed time. Only an older backend lacks that cut.
+        const comparable = overview.previous_comparable_summary ?? null;
+        const ranges = periodRanges(selected, overview.timezone);
         setLoadState({
           status: "ready", identity, story, scope: selectedScope, control,
-          summary: summaryFromStory(story), yesterday: overview.previous_summary,
+          summary: summaryFromStory(story), yesterday: comparable ?? overview.previous_summary,
           payments: paymentsFromStory(story), hourly: overview.hourly,
+          previousHourly: overview.previous_hourly ?? [],
+          throughHour: selected === "day" ? businessHourOf(overview.as_of) ?? hourInTimezone(overview.timezone) : null,
           topProducts: topProductsFromStory(story),
           hasProducts: overview.active_catalog_count > 0,
           trackedInventoryCount: overview.tracked_inventory_count,
@@ -579,7 +595,7 @@ function AdvancedDashboardView() {
           hasActiveSubscription: subscriptionStatus === "active" || subscriptionStatus === "trialing",
           billing: overview.billing, onboarding: overview.onboarding,
           timezone: overview.timezone,
-          compareLabel: periodRanges(selected, overview.timezone).compareLabel,
+          compareLabel: comparable ? ranges.compareSoFarLabel : ranges.compareLabel,
         });
         return;
       }
@@ -629,6 +645,10 @@ function AdvancedDashboardView() {
         yesterday: previousSummary,
         payments,
         hourly,
+        previousHourly: [],
+        // The legacy read compares against the full previous period, but the
+        // line still stops at the current business hour.
+        throughHour: selected === "day" ? hourInTimezone(tz) : null,
         topProducts,
         hasProducts: productsResult.some((p) => p.is_active),
         trackedInventoryCount: stock.length,
@@ -700,7 +720,8 @@ function AdvancedDashboardView() {
       />}
       {loadState.status === "ready" && liveControl && loadState.story && <>
         <DashboardVisualOverview story={loadState.story} hourly={loadState.hourly} previous={loadState.yesterday}
-          compareLabel={loadState.compareLabel} byHour={period === "day"} control={liveControl} destinations={navigation?.destinations ?? []} />
+          compareLabel={loadState.compareLabel} byHour={period === "day"} control={liveControl} destinations={navigation?.destinations ?? []}
+          previousHourly={loadState.previousHourly} throughHour={loadState.throughHour} previousLabel={copy.dashboard.yesterdayLabel} />
         <DashboardBranches control={liveControl} onScope={setSelectedScope} />
         <DashboardSalesMix story={loadState.story} hourly={loadState.hourly} control={liveControl} />
       </>}

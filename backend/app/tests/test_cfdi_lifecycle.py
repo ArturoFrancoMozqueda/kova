@@ -923,3 +923,28 @@ def test_live_preflight_rechecks_replay_committed_during_get(
     assert fake.posts == 1
     assert closes == [True, True]
     assert session.query(CfdiDocument).filter_by(tenant_id=tenant_id).count() == 1
+
+
+@pytest.mark.parametrize(
+    ("code", "guidance"),
+    [
+        ("provider_authentication_failed", "El proveedor no aceptó la llave."),
+        ("provider_timeout", "Espera unos minutos e intenta de nuevo."),
+        ("provider_something_new", "escribe a soporte."),
+    ],
+)
+def test_connection_refresh_failure_explains_next_step_without_internal_code(
+    client, provider, monkeypatch, code, guidance
+):
+    prepare_sale(client)
+
+    def failing_organization():
+        raise ProviderError(code, status_code=401)
+
+    monkeypatch.setattr(provider, "organization", failing_organization)
+    response = client.post(f"{BASE}/connection/refresh", json={"environment": "test"})
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert detail.startswith("No pudimos verificar la conexión. ")
+    assert guidance in detail
+    assert code not in detail and "provider_" not in detail

@@ -125,7 +125,7 @@ test.describe("technical SEO (prerendered build only)", () => {
       const res = await request.get(route);
       expect(res.status()).toBe(200);
       const html = await res.text();
-      expect(html).toContain(`<title>${title} · kova</title>`);
+      expect(html).toContain(`<title>${title} · Kova</title>`);
       expect(html).toContain(`href="https://kovasuite.com${route}"`);
       expect(html).toContain('<meta name="robots" content="noindex"');
       expect(html).not.toContain('<div id="root"></div>');
@@ -138,7 +138,7 @@ test.describe("technical SEO (prerendered build only)", () => {
     expect(res.headers()["content-type"]).toContain("text/plain");
     const body = await res.text();
     expect(body).toContain("Sitemap: https://kovasuite.com/sitemap.xml");
-    for (const route of ["/dashboard", "/expenses", "/pedidos", "/api/", "/kova-showcase-video"]) {
+    for (const route of ["/dashboard", "/expenses", "/pedidos", "/api/"]) {
       expect(body).toContain(`Disallow: ${route}`);
     }
     expect(body).not.toContain("<!doctype html>");

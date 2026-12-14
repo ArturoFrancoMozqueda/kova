@@ -243,7 +243,7 @@ def cashier_orders_without_modifiers(mod_context, product_name):
 @then("the order is rejected with modifier validation error")
 def order_rejected_modifier_validation(mod_context):
     assert mod_context["error_response"].status_code == 400
-    assert "requires" in mod_context["error_response"].json()["detail"].lower()
+    assert "selecciona al menos" in mod_context["error_response"].json()["detail"].lower()
 
 
 # ─── Scenario 4: cashier cannot create modifier groups ───────────────────────

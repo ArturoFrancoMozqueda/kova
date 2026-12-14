@@ -22,6 +22,11 @@ export type Readiness = {
   issuer: FiscalIdentity | null;
   validation_scope: "format_only";
 };
+
+export function hasFiscalConnection(status: Readiness["cfdi_status"] | undefined): boolean {
+  return status === "test_connected" || status === "live_not_ready" || status === "live_ready";
+}
+
 export type InvoiceRequest = {
   id: string;
   order_id: string;

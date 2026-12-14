@@ -11,6 +11,7 @@ import { INVENTORY_ADJUST_PERMISSION, usePermission } from "@/auth/permissions";
 import { listProducts } from "@/catalog/api";
 import type { Product } from "@/catalog/types";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { semanticIcon } from "@/components/ui/semantic-icons";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,7 @@ export default function PurchasingView() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [cancelling, setCancelling] = useState<Purchase | null>(null);
   const [loading, setLoading] = useState(true);
   const [online, setOnline] = useState(navigator.onLine);
   const [supplierName, setSupplierName] = useState("");
@@ -171,7 +173,7 @@ export default function PurchasingView() {
         {purchase.notes && <p className="text-sm text-muted-foreground">{purchase.notes}</p>}
         <PurchaseReceiptProgress purchase={purchase} />
         <ul className="space-y-2.5 text-sm">{purchase.items.map(item => <li key={item.id} className="space-y-1"><p>{item.product_name}: <span className="tabular-nums">{item.received_quantity} de {item.quantity} {item.purchase_unit_label ? `× ${item.purchase_unit_label}` : ""} recibidas · {formatMoney(item.unit_cost)} por {item.purchase_unit_label ?? "unidad"}</span></p><Meter size="sm" label={`${item.product_name}, unidades recibidas`} value={Math.min(item.received_quantity, item.quantity)} max={item.quantity} valueLabel={`${item.received_quantity} de ${item.quantity}`} tone={item.closed_at ? "muted" : receiptTone(purchase.status, item.received_quantity, item.quantity)} />{item.difference_reason && <p className="text-muted-foreground">{item.closed_at ? `Cerrada con ${item.quantity - item.received_quantity} sin llegar` : `Llegaron ${item.received_quantity - item.quantity} de más`} · {item.difference_reason}</p>}</li>)}</ul>
-        {(purchase.status === "pending" || purchase.status === "partial") && <div className="flex flex-wrap gap-2"><Button disabled={disabled} onClick={() => { receiptMeasurement.finish("cancelled"); receiptMeasurement.start(); setReceiving(purchase); setReceiveLots({}); setUpdateCost(false); setClosures({}); setReasons({}); setQuantities(Object.fromEntries(openLines(purchase.items).map(item => [item.id, pendingUnits(item)]))); }}>Recibir mercancía</Button><Button variant="outline" disabled={disabled} onClick={() => { if (window.confirm("¿Cancelar las unidades pendientes? Las recepciones registradas se conservarán.")) void mutate({ cancel: purchase.id }, key => cancelPurchase(purchase.id, key), () => { if (receiving?.id === purchase.id) setReceiving(null); }); }}>Cancelar pendiente</Button></div>}
+        {(purchase.status === "pending" || purchase.status === "partial") && <div className="flex flex-wrap gap-2"><Button disabled={disabled} onClick={() => { receiptMeasurement.finish("cancelled"); receiptMeasurement.start(); setReceiving(purchase); setReceiveLots({}); setUpdateCost(false); setClosures({}); setReasons({}); setQuantities(Object.fromEntries(openLines(purchase.items).map(item => [item.id, pendingUnits(item)]))); }}>Recibir mercancía</Button><Button variant="outline" disabled={disabled} onClick={() => setCancelling(purchase)}>Cancelar pendiente</Button></div>}
       </CardContent></Card>)}
       <div className="flex gap-3"><Button variant="outline" disabled={loading || offset === 0} onClick={() => setOffset(value => Math.max(0, value - 100))}>Anteriores</Button><Button variant="outline" disabled={loading || purchases.length < 100} onClick={() => setOffset(value => value + 100)}>Más compras</Button></div>
     </section>
@@ -216,5 +218,20 @@ export default function PurchasingView() {
           <Button type="submit" disabled={disabled || products.length === 0 || suppliers.length === 0}>Crear compra pendiente</Button>
         </form>
     </CardContent></Card>}
+    <ConfirmDialog
+      open={cancelling !== null}
+      title="¿Cancelar las unidades pendientes?"
+      description={cancelling ? `Compra de ${cancelling.supplier_name}. Lo que ya recibiste se conserva; lo pendiente deja de esperarse.` : undefined}
+      confirmLabel="Cancelar pendiente"
+      cancelLabel="Conservar compra"
+      busy={busy}
+      onCancel={() => setCancelling(null)}
+      onConfirm={() => {
+        const purchase = cancelling;
+        if (!purchase) return;
+        setCancelling(null);
+        void mutate({ cancel: purchase.id }, key => cancelPurchase(purchase.id, key), () => { if (receiving?.id === purchase.id) setReceiving(null); });
+      }}
+    />
   </ViewLayout>;
 }

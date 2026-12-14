@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -447,3 +448,135 @@ def test_worker_processes_loyalty_only_branch_without_other_rules(client, db, mo
     monkeypatch.setattr(worker, "SessionLocal", session)
     assert worker.process_tenant(tenant) == 1
     assert db.query(LoyaltyEntry).filter_by(tenant_id=tenant).count() == 1
+
+
+@contextmanager
+def busy_ledger(monkeypatch):
+    """Another job (policy, redemption, processing, reward checkout) holds the branch ledger.
+
+    The test session keeps its own advisory locks until teardown, so a second connection
+    cannot model contention here; the non-blocking acquisition seam is simulated instead.
+    """
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "_try_lock", lambda *_args: False)
+        yield
+
+
+def pos_sale(client, customer, product, amount="35.00", headers=None, quantity=1):
+    body = {
+        "items": [{"product_id": product["id"], "quantity": quantity}],
+        "payments": [{"method": "cash", "amount": amount, "amount_tendered": amount}],
+    }
+    if customer is not None:
+        body["customer_id"] = str(customer)
+    return client.post("/api/v1/orders", headers=headers or key(), json=body)
+
+
+def test_pos_sale_credits_points_at_checkout_and_retries_never_double_credit(client, db):
+    from app.sync.schemas import OfflineSaleSyncItem
+    from app.tests.test_orders import _create_product, _open_shift
+
+    tenant, customer = setup(client)
+    assert policy(client, spend="10.00", points=2).status_code == 200
+    _open_shift(client)
+    product = _create_product(client, price="35.00")
+    headers = key()
+    first = pos_sale(client, customer, product, headers=headers)
+    assert first.status_code == 201, first.text
+    # Credited in the sale transaction: no worker, cohort or manual processing involved.
+    result = account(client, customer)
+    assert result["balance"] == 6
+    assert result["entries"][0]["kind"] == "accrual"
+    assert result["entries"][0]["sale_order_id"] == first.json()["id"]
+    retried = pos_sale(client, customer, product, headers=headers)
+    assert retried.json() == first.json()
+    offline = OfflineSaleSyncItem(
+        client_uuid=uuid4(),
+        order={
+            "customer_id": str(customer),
+            "items": [{"product_id": product["id"], "quantity": 1, "unit_price_amount": "35.00"}],
+            "payments": [{"method": "cash", "amount": "35.00", "amount_tendered": "35.00"}],
+        },
+    ).model_dump(mode="json")
+    for _ in range(2):  # An offline replay of the same client_uuid is the same sale.
+        synced = client.post("/api/v1/sync/offline-sales", json={"sales": [offline]})
+        assert synced.status_code == 200, synced.text
+        assert synced.json()["results"][0]["status"] in ("synced", "duplicate")
+    assert account(client, customer)["balance"] == 12
+    assert db.query(Order).filter_by(tenant_id=tenant).count() == 2
+    assert db.query(LoyaltyEntry).filter_by(tenant_id=tenant, kind="accrual").count() == 2
+    assert process(client) == 0
+    assert account(client, customer)["balance"] == 12
+
+
+def test_pos_refund_and_void_reverse_points_in_the_same_transaction(client, db):
+    from app.tests.test_orders import _create_product, _open_shift
+
+    tenant, customer = setup(client)
+    assert policy(client).status_code == 200
+    _open_shift(client)
+    product = _create_product(client, price="50.00")
+    sold = pos_sale(client, customer, product, amount="100.00", quantity=2).json()
+    assert account(client, customer)["balance"] == 10
+    refund_key = key()
+    refund_body = {
+        "items": [{"order_item_id": sold["items"][0]["id"], "quantity": 1}],
+        "reason": "customer_return",
+        "refund_payment_method": "cash",
+    }
+    refunded = client.post(
+        f"/api/v1/orders/{sold['id']}/refunds", headers=refund_key, json=refund_body
+    )
+    assert refunded.status_code == 201, refunded.text
+    assert client.post(
+        f"/api/v1/orders/{sold['id']}/refunds", headers=refund_key, json=refund_body
+    ).json() == refunded.json()
+    result = account(client, customer)
+    assert result["balance"] == 5
+    assert result["adjustments_pending"] is False
+    other = pos_sale(client, customer, product, amount="50.00").json()
+    assert account(client, customer)["balance"] == 10
+    voided = client.post(
+        f"/api/v1/orders/{other['id']}/void", headers=key(), json={"reason": "operator_error"}
+    )
+    assert voided.status_code == 201, voided.text
+    assert account(client, customer)["balance"] == 5
+    assert process(client) == 0
+    kinds = sorted(row.kind for row in db.query(LoyaltyEntry).filter_by(tenant_id=tenant))
+    assert kinds == ["accrual", "accrual", "refund", "void"]
+
+
+def test_pos_sale_without_configured_program_customer_or_access_earns_nothing(client, db):
+    from app.tests.test_orders import _create_product, _open_shift
+
+    tenant, customer = setup(client)
+    _open_shift(client)
+    product = _create_product(client, price="35.00")
+    # No program configured: the sale is real but there is no rate to apply.
+    assert pos_sale(client, customer, product).status_code == 201
+    assert policy(client, enabled=False).status_code == 200
+    assert pos_sale(client, customer, product).status_code == 201
+    assert db.query(LoyaltyEntry).filter_by(tenant_id=tenant).count() == 0
+    assert policy(client, version=1).status_code == 200
+    # A sale without an explicit customer never accrues.
+    assert pos_sale(client, None, product).status_code == 201
+    assert db.query(LoyaltyEntry).filter_by(tenant_id=tenant).count() == 0
+    assert account(client, customer)["balance"] == 0
+    # Paused or unconfigured sales are not credited later either.
+    assert process(client) == 0
+
+
+def test_busy_ledger_never_blocks_the_sale_and_processing_credits_it_later(client, db, monkeypatch):
+    from app.tests.test_orders import _create_product, _open_shift
+
+    tenant, customer = setup(client)
+    assert policy(client).status_code == 200
+    _open_shift(client)
+    product = _create_product(client, price="35.00")
+    with busy_ledger(monkeypatch):
+        sold = pos_sale(client, customer, product)
+    assert sold.status_code == 201, sold.text
+    assert db.query(LoyaltyEntry).filter_by(tenant_id=tenant).count() == 0
+    assert process(client) == 1
+    assert account(client, customer)["balance"] == 3
+    assert process(client) == 0

@@ -9,7 +9,7 @@ import {
   formatAppointmentTime,
 } from "@/appointments/timezone";
 import type { BookingReceipt, Slot } from "@/appointments/bookingTypes";
-import { publicBookingRequest } from "./api";
+import { bookingErrorMessage, publicBookingRequest } from "./api";
 import { addDays, dateKey, DatePicker } from "./DatePicker";
 import { downloadCalendar } from "./calendarFile";
 export default function ManageBookingView() {
@@ -55,7 +55,7 @@ export default function ManageBookingView() {
       .catch((e) => {
         if (!c.signal.aborted)
           setError(
-            e instanceof Error ? e.message : "No pudimos consultar tu cita.",
+            bookingErrorMessage(e, "No pudimos consultar tu cita."),
           );
       });
     return () => c.abort();
@@ -79,9 +79,7 @@ export default function ManageBookingView() {
       .catch((e) => {
         if (!c.signal.aborted)
           setSlotError(
-            e instanceof Error
-              ? e.message
-              : "No pudimos consultar los horarios.",
+            bookingErrorMessage(e, "No pudimos consultar los horarios."),
           );
       })
       .finally(() => {
@@ -122,7 +120,7 @@ export default function ManageBookingView() {
     } catch (e) {
       if (alive.current)
         setError(
-          e instanceof Error ? e.message : "No pudimos confirmar el cambio.",
+          bookingErrorMessage(e, "No pudimos confirmar el cambio."),
         );
     } finally {
       lock.current = false;

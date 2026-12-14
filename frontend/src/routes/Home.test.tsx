@@ -335,7 +335,7 @@ describe("landing telemetry (PLAN-UX-03)", () => {
     expect(screen.getByRole("heading", { name: "Esencial" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Gestión" })).toBeVisible();
     expect(screen.getByText("250 MB para fotos de productos")).toBeVisible();
-    expect(screen.getByText("1 GiB para fotos de productos")).toBeVisible();
+    expect(screen.getByText("1 GB para fotos de productos")).toBeVisible();
     expect(screen.getByText("$699 MXN/mes")).toBeVisible();
     expect(container.querySelector(".lp-hero-pricing")).toHaveTextContent("Desde $399 MXN/mes");
     expect(screen.getByText("Todo lo de Esencial, más:")).toBeVisible();

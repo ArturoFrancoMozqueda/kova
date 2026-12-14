@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 import { useIsOnline } from "@/offline/useSyncQueue";
 import { formatMoney } from "@/orders/format";
 import { ModifierSelectionModal, type SelectedModifier } from "@/register/ModifierSelectionModal";
+import { RegisterProductCard } from "@/register/RegisterPresentation";
+import { RegisterProductPhoto } from "@/register/RegisterProductPhoto";
 import {
   addTabItems, cancelTab, getFloor, moveTab, openTab, removeTabItem, sendTabRound,
   type Floor, type FloorTable, type OpenTab, type TabItem,
@@ -375,11 +377,18 @@ function ProductPicker({ disabled, onPick }: { disabled: boolean; onPick: (produ
       {!isPending && !isError && matches.length === 0 ? <p className="text-sm text-muted-foreground">{needle ? "Ningún producto coincide." : "Aún no hay productos para vender."}</p> : null}
       <ul className="grid grid-cols-2 gap-2" aria-label="Productos">
         {matches.map((product) => (
-          <li key={product.id}>
-            <button type="button" disabled={disabled} onClick={() => pick(product)} className="flex h-full w-full flex-col rounded-lg border bg-card px-3 py-2 text-left text-sm hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
-              <span className="line-clamp-2 font-medium">{product.name}</span>
-              <span className="mt-auto pt-1 tabular-nums text-muted-foreground">{formatMoney(product.price_amount)}</span>
-            </button>
+          <li key={product.id} className="grid">
+            {/* Same tile as Caja: the photo, or the category-tinted monogram. */}
+            <RegisterProductCard
+              gridTile
+              ariaLabel={`Agregar ${product.name}`}
+              name={product.name}
+              price={product.price_amount}
+              image={product.image_url ? <RegisterProductPhoto product={product} /> : undefined}
+              accentSeed={product.category_id ?? null}
+              disabled={disabled}
+              onAdd={() => pick(product)}
+            />
           </li>
         ))}
       </ul>

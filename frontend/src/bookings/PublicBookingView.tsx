@@ -19,7 +19,7 @@ import {
   appointmentTimezoneLabel,
   formatAppointmentTime,
 } from "@/appointments/timezone";
-import { BookingError, publicBookingRequest } from "./api";
+import { BookingError, bookingErrorMessage, publicBookingRequest } from "./api";
 import { addDays, dateKey, DatePicker } from "./DatePicker";
 import { downloadCalendar } from "./calendarFile";
 import { PublicTableRequest } from "./PublicTableRequest";
@@ -107,7 +107,7 @@ export function BookingPage({ token, preview }: { token: string; preview?: Booki
       .catch((e) => {
         if (!controller.signal.aborted)
           setError(
-            e instanceof Error ? e.message : "No pudimos abrir la agenda.",
+            bookingErrorMessage(e, "No pudimos abrir la agenda."),
           );
       });
     return () => controller.abort();
@@ -140,7 +140,9 @@ export function BookingPage({ token, preview }: { token: string; preview?: Booki
       .catch((e) => {
         if (!controller.signal.aborted)
           setIdentityError(
-            e instanceof Error ? e.message : "No pudimos reconocer tu tarjeta.",
+            e instanceof Error && e.message.startsWith("No pudimos reconocer tu tarjeta")
+              ? e.message
+              : "No pudimos reconocer tu tarjeta. Vuelve a abrir la agenda desde tu tarjeta o continúa como invitado.",
           );
       });
     return () => controller.abort();
@@ -178,9 +180,7 @@ export function BookingPage({ token, preview }: { token: string; preview?: Booki
       .catch((e) => {
         if (!controller.signal.aborted)
           setSlotError(
-            e instanceof Error
-              ? e.message
-              : "No pudimos consultar los horarios.",
+            bookingErrorMessage(e, "No pudimos consultar los horarios."),
           );
       })
       .finally(() => {
@@ -215,7 +215,7 @@ export function BookingPage({ token, preview }: { token: string; preview?: Booki
     } catch (e) {
       if (alive.current) {
         setError(
-          e instanceof Error ? e.message : "No pudimos confirmar la reserva.",
+          bookingErrorMessage(e, "No pudimos confirmar la reserva."),
         );
         if (e instanceof BookingError && e.status === 409)
           setSlotAttempt((a) => a + 1);

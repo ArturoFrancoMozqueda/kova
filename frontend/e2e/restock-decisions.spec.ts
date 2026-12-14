@@ -97,7 +97,7 @@ for (const width of [1280, 390, 320]) {
     await page.getByLabel(/cambio de cantidad/i).fill("8");
     await page.getByLabel(/^motivo$/i).fill("Recibí 8 unidades del proveedor");
     await page.getByRole("button", { name: /guardar/i }).click();
-    await expect(page.getByText("Stock ajustado.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Existencias ajustadas.", { exact: true })).toBeVisible();
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({ quantity_delta: 8, reason: "Recibí 8 unidades del proveedor" });
     await page.getByRole("link", { name: "Volver a Análisis" }).click();

@@ -19,7 +19,9 @@ def _idempotency_key(
     value: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> str:
     if not value:
-        raise bad_request("Idempotency-Key header is required")
+        raise bad_request(
+            "No pudimos identificar esta operación. Actualiza la página e intenta de nuevo."
+        )
     return value
 
 

@@ -56,7 +56,7 @@ def test_customer_summary_nets_refunds_and_ignores_voided_orders(client, db):
     assert body["purchase_count"] == 2
     assert body["net_spent_amount"] == "125.50"
     assert body["average_ticket_amount"] == "62.75"
-    assert body["last_purchase_at"].startswith("2026-02-07")
+    assert datetime.fromisoformat(body["last_purchase_at"]) == datetime(2026, 2, 7, tzinfo=UTC)
 
 
 def test_customer_summary_is_tenant_scoped_and_permissioned(client, db):

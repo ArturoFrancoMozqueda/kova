@@ -120,7 +120,7 @@ describe("owner dashboard journey", () => {
     const { container } = host();
     const next = await screen.findByRole("group", { name: "Siguiente paso" });
     expect(within(next).getByText(copy.dashboard.onboardingStepLabel("inventory")!)).toBeVisible();
-    expect(within(next).getByRole("link", { name: /Activar stock/ }))
+    expect(within(next).getByRole("link", { name: /Activar existencias/ }))
       .toHaveAttribute("href", "/inventory?from=onboarding");
     expect(screen.getByText("1/4")).toBeVisible();
     const summary = screen.getByText("Ver los demás pasos");

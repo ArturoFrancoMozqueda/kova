@@ -206,7 +206,7 @@ function storyPayload(overrides = {}) {
     sales_by_employee: [
       {
         user_id: "user-1",
-        display_name: "posprojectsupport",
+        display_name: "Ana Cajera",
         order_count: 7,
         net_sales: "231.00",
         refund_count: 0,
@@ -412,7 +412,7 @@ test("positive comparisons and completed priorities retain accessible contrast",
     await sevenDays.click();
     await expect(sevenDays).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
   }).toPass();
-  await expect(page.getByText(/13% del total · 1 orden ·/)).toBeVisible();
+  await expect(page.getByText(/13% del total · 1 venta ·/)).toBeVisible();
   await expect(page.getByText("+100% vs. periodo anterior", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Marcar como hecha", exact: true }).click();
   await page.getByRole("button", { name: "Sí, fue útil", exact: true }).click();
@@ -579,7 +579,7 @@ test("product cost flows through a completed sale into exact margin", async ({ p
   await page.getByLabel(/efectivo recibido/i).fill("20.00");
   await page.getByRole("button", { name: /^cobrar$/i }).click();
   await expect(
-    page.getByRole("main").getByText("Venta completada.", { exact: true }),
+    page.getByRole("main").getByText("¡Venta completada!", { exact: true }),
   ).toBeVisible();
   expect(capturedSale).toMatchObject({
     items: [{ product_id: "product-1", quantity: 1 }],
@@ -700,7 +700,7 @@ test("typed waste remains visible in kardex and its valued report", async ({ pag
   await page.getByLabel(/tipo de salida/i).selectOption("merma");
   await page.getByLabel(/^motivo$/i).fill("Envases dañados");
   await page.getByRole("button", { name: /guardar/i }).click();
-  await expect(page.getByText(/stock ajustado/i)).toBeVisible();
+  await expect(page.getByText(/existencias ajustadas/i)).toBeVisible();
   expect(capturedAdjustment).toEqual({
     quantity_delta: -2,
     reason: "Envases dañados",

@@ -13,9 +13,10 @@ import {
   runPwaUpdateAtSafePoint,
   safelyUpdateServiceWorker,
 } from "./pwaUpdate";
-// Self-hosted Inter (variable). Bundled by Vite and precached by the PWA
+// Self-hosted variable fonts. Bundled by Vite and precached by the PWA
 // (workbox globPatterns includes woff2), so the brand font works offline too.
 import "@fontsource-variable/inter";
+import "@fontsource-variable/bricolage-grotesque/wght.css";
 import "./styles.css";
 import { installThermalPrinting } from "./lib/thermalPrint";
 

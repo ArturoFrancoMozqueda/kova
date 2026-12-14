@@ -94,7 +94,7 @@ test.describe("venta sin conexión con API, PostgreSQL y RLS reales", () => {
       await page.getByRole("button", { name: /^cobrar$/i }).click();
       const savedReceipt = width < 768
         ? page.getByRole("dialog", { name: "Venta guardada en este dispositivo", exact: true })
-        : page.getByRole("paragraph").filter({ hasText: "Venta guardada en este dispositivo" });
+        : page.getByRole("heading", { name: "Venta guardada en este dispositivo", exact: true });
       await expect(savedReceipt).toBeVisible();
       await expect.poll(() => queuedSales(page))
         .toMatchObject([{ status: "pending", attempt_count: 0 }]);

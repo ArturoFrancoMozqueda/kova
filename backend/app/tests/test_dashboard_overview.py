@@ -8,6 +8,7 @@ from app.auth.models import Membership
 from app.billing.models import Subscription
 from app.branches.scope import bind_branch
 from app.business_settings.models import BusinessProfile
+from app.orders.models import Order
 from app.reports import dashboard
 from app.shifts.models import Shift
 from app.tests.test_catalog import _signup_verify_login
@@ -169,3 +170,102 @@ def test_tenants_and_selected_branch_are_isolated_without_shift_reconciliation(c
     assert other_branch["closed_shift_count"] == 2
     assert other_branch["onboarding"]["tenant_id"] == str(tenant)
     assert client.get("/api/v1/reports/dashboard", params={"period": "year"}).status_code == 422
+
+
+def _tenant_with_sales(client, db, timezone, sale_times):
+    """Owner whose completed sales ($37.00 each) were rung at `sale_times` (UTC)."""
+    signup = _owner(client)
+    profile = db.get(BusinessProfile, UUID(signup["tenant_id"]))
+    if profile is None:
+        profile = BusinessProfile(tenant_id=UUID(signup["tenant_id"]), public_name="Panel")
+        db.add(profile)
+    profile.timezone = timezone
+    db.commit()
+    _open_shift(client)
+    product = _create_product(client)
+    orders = []
+    for index, moment in enumerate(sale_times):
+        response = _create_cash_order(client, product["id"], key=f"comparable-{index}-{uuid4()}")
+        assert response.status_code == 201, response.text
+        order = db.get(Order, UUID(response.json()["id"]))
+        order.occurred_at = moment
+        orders.append(response.json())
+    db.commit()
+    return orders
+
+
+def _freeze(monkeypatch, moment):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return moment.astimezone(tz)
+
+    monkeypatch.setattr(dashboard, "datetime", Clock)
+
+
+def test_morning_compares_today_against_yesterday_up_to_the_same_hour(client, db, monkeypatch):
+    # Mexico City is UTC-6. It is 09:30 local; yesterday sold at 08:00 and 14:00.
+    _tenant_with_sales(client, db, "America/Mexico_City", [
+        datetime(2026, 12, 12, 14, 0, tzinfo=UTC),   # ayer 08:00
+        datetime(2026, 12, 12, 20, 0, tzinfo=UTC),   # ayer 14:00, después del corte
+        datetime(2026, 12, 13, 15, 0, tzinfo=UTC),   # hoy 09:00
+    ])
+    _freeze(monkeypatch, datetime(2026, 12, 13, 15, 30, tzinfo=UTC))
+    data = _overview(client, params={"period": "day"})
+    assert data["as_of"].startswith("2026-12-13T09:30:00")
+    assert data["as_of"].endswith("-06:00")
+    assert data["story"]["summary"]["net_sales"] == "37.00"
+    # The full previous day keeps its meaning; the comparable one stops at 09:30.
+    assert (data["previous_summary"]["net_sales"], data["previous_summary"]["order_count"]) == (
+        "74.00", 2)
+    comparable = data["previous_comparable_summary"]
+    assert (comparable["start_date"], comparable["end_date"]) == ("2026-12-12", "2026-12-12")
+    assert (comparable["net_sales"], comparable["order_count"], comparable["void_count"]) == (
+        "37.00", 1, 0)
+    # Yesterday's line is complete (both sales), so the chart can show where it went.
+    by_hour = {row["hour"]: row["net_sales"] for row in data["previous_hourly"]}
+    assert (by_hour[8], by_hour[14], by_hour[9]) == ("37.00", "37.00", "0.00")
+    assert {row["hour"]: row["net_sales"] for row in data["hourly"]}[9] == "37.00"
+
+
+def test_midday_cut_is_inclusive_and_keeps_refunds_of_the_sale_cohort(client, db, monkeypatch):
+    orders = _tenant_with_sales(client, db, "America/Mexico_City", [
+        datetime(2026, 12, 12, 19, 15, tzinfo=UTC),  # ayer 13:15, justo en el corte
+        datetime(2026, 12, 12, 19, 16, tzinfo=UTC),  # ayer 13:16, fuera del corte
+    ])
+    refund = client.post(
+        f"/api/v1/orders/{orders[0]['id']}/refunds",
+        headers={"Idempotency-Key": str(uuid4())},
+        json={"reason": "customer_return", "refund_payment_method": "cash",
+              "items": [{"order_item_id": orders[0]["items"][0]["id"], "quantity": 1}]},
+    )
+    assert refund.status_code == 201, refund.text
+    _freeze(monkeypatch, datetime(2026, 12, 13, 19, 15, tzinfo=UTC))
+    data = _overview(client, params={"period": "day"})
+    comparable = data["previous_comparable_summary"]
+    assert comparable["order_count"] == 1
+    assert comparable["refund_count"] == 1
+    assert comparable["net_sales"] == "18.50"
+    assert data["previous_summary"]["net_sales"] == "55.50"
+    # A week compares six days and a partial one against the same elapsed time.
+    week = _overview(client, params={"period": "week"})
+    assert week["previous_comparable_summary"]["end_date"] == "2026-12-06"
+    assert week["previous_comparable_summary"]["order_count"] == 0
+
+
+def test_comparison_cut_follows_the_business_time_zone(client, db, monkeypatch):
+    # 07:30 UTC on the 13th is still 23:30 of the 12th in Tijuana (UTC-8).
+    _tenant_with_sales(client, db, "America/Tijuana", [
+        datetime(2026, 12, 12, 6, 0, tzinfo=UTC),    # 11 dic 22:00 local: antes del corte
+        datetime(2026, 12, 12, 7, 45, tzinfo=UTC),   # 11 dic 23:45 local: después del corte
+        datetime(2026, 12, 12, 8, 15, tzinfo=UTC),   # 12 dic 00:15 local: hoy
+    ])
+    _freeze(monkeypatch, datetime(2026, 12, 13, 7, 30, tzinfo=UTC))
+    data = _overview(client, params={"period": "day"})
+    assert data["as_of"].startswith("2026-12-12T23:30:00")
+    assert data["as_of"].endswith("-08:00")
+    assert data["story"]["summary"]["end_date"] == "2026-12-12"
+    assert data["story"]["summary"]["completed_orders"] == 1
+    assert data["previous_summary"]["order_count"] == 2
+    assert data["previous_comparable_summary"]["order_count"] == 1
+    assert {row["hour"]: row["order_count"] for row in data["previous_hourly"]}[22] == 1

@@ -115,7 +115,7 @@ export function ManagedCfdiSetupPanel({
         <li>1. Datos fiscales · {setup?.issuer || issuer ? "Guardados" : "Pendientes"}</li>
         <li>2. Certificado de sello digital · {setup?.certificate_expires_at ? "Recibido; revisa su vigencia" : "Pendiente"}</li>
         <li>3. Autorización · {ready ? "Verificada" : "Pendiente de verificación"}</li>
-        <li>4. Emisión Live · {ready ? "Lista" : "Pendiente"}</li>
+        <li>4. Facturación real · {ready ? "Lista" : "Pendiente"}</li>
       </ol>
       {!setup && !error && <p role="status">Consultando activación fiscal…</p>}
       {unavailable && <p role="status">La activación fiscal necesita configuración por parte de Kova. Contacta a soporte; tus ventas y solicitudes siguen disponibles.</p>}
@@ -167,15 +167,15 @@ export function ManagedCfdiSetupPanel({
       {setup?.certificate_expires_at && <p className="text-sm">Vigencia del CSD: {new Date(setup.certificate_expires_at).toLocaleDateString("es-MX")}</p>}
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {message && <p role="status">{message}</p>}
-      <Button type="button" variant="outline" disabled={blocked} onClick={() => void run(!setup || !setup.available ? getManagedCfdiSetup : refreshManagedCfdiSetup, "Estado consultado. La emisión Live sólo está lista cuando el proveedor lo confirma.")}>{busy ? "Consultando…" : "Consultar estado de activación"}</Button>
+      <Button type="button" variant="outline" disabled={blocked} onClick={() => void run(!setup || !setup.available ? getManagedCfdiSetup : refreshManagedCfdiSetup, "Estado consultado. La facturación real solo está lista cuando el proveedor lo confirma.")}>{busy ? "Consultando…" : "Consultar estado de activación"}</Button>
       <div className="space-y-2 border-t pt-4">
-        <Label htmlFor="cfdi-environment">Ambiente fiscal</Label>
+        <Label htmlFor="cfdi-environment">Modo de facturación</Label>
         <Select id="cfdi-environment" value={environment} disabled={blocked} onChange={(event) => onEnvironment(event.target.value as CfdiEnvironment)}>
-          <option value="test">Test · pruebas sin validez fiscal</option>
-          <option value="live">Live · documentos con efectos fiscales</option>
+          <option value="test">Modo de prueba (sin validez fiscal)</option>
+          <option value="live">Facturación real</option>
         </Select>
-        <p className="text-sm">{environment === "test" ? "Los documentos Test no tienen validez fiscal." : "La emisión y cancelación Live tienen efectos fiscales. Revisa cada documento antes de confirmar."}</p>
-        <p className="text-sm">{environment === "test" ? (setup?.test_connected ? "Conexión Test disponible" : "Conexión Test pendiente") : (ready ? "Emisión Live lista" : "Emisión Live pendiente de requisitos fiscales")}</p>
+        <p className="text-sm">{environment === "test" ? "Los documentos del modo de prueba no tienen validez fiscal." : "Emitir o cancelar en facturación real tiene efectos fiscales. Revisa cada documento antes de confirmar."}</p>
+        <p className="text-sm">{environment === "test" ? (setup?.test_connected ? "Modo de prueba disponible" : "Modo de prueba pendiente") : (ready ? "Facturación real lista" : "Facturación real pendiente de requisitos fiscales")}</p>
       </div>
     </section>
   );

@@ -303,7 +303,7 @@ def test_cash_checkout_requires_open_shift(client, db: Session) -> None:
         },
     )
     assert response.status_code == 400
-    assert "shift" in response.json()["detail"].lower()
+    assert "turno" in response.json()["detail"].lower()
 
 
 def test_list_supports_search_filters_counts_and_pagination(client, db: Session) -> None:

@@ -82,9 +82,9 @@ def decode_access_token(token: str) -> dict:
     try:
         return jwt.decode(token, settings.secret_key, algorithms=["HS256"])
     except jwt.ExpiredSignatureError as exc:
-        raise unauthorized("Session expired") from exc
+        raise unauthorized("Tu sesión venció. Inicia sesión de nuevo.") from exc
     except jwt.InvalidTokenError as exc:
-        raise unauthorized("Invalid token") from exc
+        raise unauthorized("Tu sesión no es válida. Inicia sesión de nuevo.") from exc
 
 
 # ── Slug ──────────────────────────────────────────────────────────────────────
@@ -144,7 +144,7 @@ def signup(
     Recovery branches (existing account) do not re-record consent.
     """
     if not accepted_terms:
-        raise bad_request("Terms and privacy notice must be accepted")
+        raise bad_request("Acepta los términos y el aviso de privacidad para crear tu cuenta.")
     # Decide the offer once for this request and preserve it through cohort creation.
     # Check before any account lookup so a stale form never reveals email existence
     # or sends a verification message while the customer is reviewing changed prices.
@@ -250,7 +250,7 @@ def signup(
 def verify_email(db: Session, *, token: str) -> None:
     vt = repo.get_verification_token(db, _hash_token(token), "email_verification")
     if not vt:
-        raise bad_request("Invalid or expired verification token")
+        raise bad_request("El enlace de verificación no es válido o ya venció. Pide uno nuevo.")
     repo.mark_token_used(db, vt)
     user = repo.get_user_by_id(db, vt.user_id)
     if user:
@@ -393,7 +393,9 @@ def login(
         # Pay the same bcrypt cost as a real account so timing doesn't leak whether
         # the email exists, then fail with the same generic error.
         verify_password(password, _DUMMY_PASSWORD_HASH)
-        raise unauthorized("Invalid credentials")
+        raise unauthorized(
+            "El correo o la contraseña no coinciden. Revisa tus datos e intenta de nuevo."
+        )
     membership = repo.get_membership_by_user(db, user.id)
     _register_login_attempt(
         db,
@@ -402,7 +404,9 @@ def login(
         ip_address=ip_address,
     )
     if not verify_password(password, user.hashed_password):
-        raise unauthorized("Invalid credentials")
+        raise unauthorized(
+            "El correo o la contraseña no coinciden. Revisa tus datos e intenta de nuevo."
+        )
     # An unverified email no longer blocks the session. The password check above
     # already proves account control; holding a new owner at the door until an
     # inbox cooperates was costing a third of all signups (see
@@ -411,10 +415,10 @@ def login(
     # the paid boundary (`app.billing.router`) and surfaced as a persistent
     # in-app banner — so an unverified account can explore and sell, never pay.
     if not user.is_active:
-        raise forbidden("Account inactive")
+        raise forbidden("Tu cuenta está desactivada. Pide al dueño del negocio que la reactive.")
 
     if not membership:
-        raise forbidden("No active membership")
+        raise forbidden("Tu cuenta ya no tiene acceso a ningún negocio. Pide acceso al dueño.")
 
     refresh_plain = _generate_token()
     now = datetime.now(UTC)
@@ -452,7 +456,7 @@ def refresh_session(db: Session, *, refresh_token: str) -> tuple[str, str]:
     now = datetime.now(UTC)
 
     if not session or session.revoked_at or session.expires_at.replace(tzinfo=UTC) < now:
-        raise unauthorized("Invalid or expired refresh token")
+        raise unauthorized("Tu sesión venció. Inicia sesión de nuevo.")
 
     # Absolute lifetime cap: rotation can't keep a session alive forever. Once a
     # session is older than the absolute TTL from creation, force a fresh login.
@@ -468,7 +472,7 @@ def refresh_session(db: Session, *, refresh_token: str) -> tuple[str, str]:
     if now >= absolute_deadline:
         repo.revoke_session(db, session)
         db.commit()
-        raise unauthorized("Session lifetime exceeded")
+        raise unauthorized("Tu sesión venció. Inicia sesión de nuevo.")
 
     new_refresh = _generate_token()
     # Never extend the sliding window past the absolute deadline.
@@ -575,10 +579,12 @@ def request_password_reset(db: Session, *, email: str) -> str | None:
 def confirm_password_reset(db: Session, *, token: str, new_password: str) -> None:
     vt = repo.get_verification_token(db, _hash_token(token), "password_reset")
     if not vt:
-        raise bad_request("Invalid or expired reset token")
+        raise bad_request(
+            "El enlace para cambiar tu contraseña no es válido o ya venció. Pide uno nuevo."
+        )
     user = repo.get_user_by_id(db, vt.user_id)
     if not user:
-        raise bad_request("Invalid reset token")
+        raise bad_request("El enlace para cambiar tu contraseña no es válido. Pide uno nuevo.")
     membership = repo.get_membership_by_user(db, user.id)
     repo.mark_token_used(db, vt)
     # Burn any other outstanding reset links for this user, not just the one used.

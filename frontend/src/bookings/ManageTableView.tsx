@@ -6,7 +6,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { useOnline } from "@/automations/workspace";
 import type { TableArrival, TableReceipt } from "@/appointments/bookingTypes";
 import { formatAppointmentTime } from "@/appointments/timezone";
-import { publicBookingRequest } from "./api";
+import { bookingErrorMessage, publicBookingRequest } from "./api";
 import { addDays, dateKey, DatePicker } from "./DatePicker";
 import { TableReceiptView } from "./PublicTableRequest";
 import { downloadCalendar } from "./calendarFile";
@@ -58,9 +58,7 @@ export default function ManageTableView() {
       .catch((e) => {
         if (!c.signal.aborted)
           setError(
-            e instanceof Error
-              ? e.message
-              : "No pudimos consultar tu solicitud.",
+            bookingErrorMessage(e, "No pudimos consultar tu solicitud."),
           );
       })
       .finally(() => {
@@ -90,9 +88,7 @@ export default function ManageTableView() {
       .catch((e) => {
         if (!c.signal.aborted)
           setArrivalError(
-            e instanceof Error
-              ? e.message
-              : "No pudimos consultar los horarios.",
+            bookingErrorMessage(e, "No pudimos consultar los horarios."),
           );
       })
       .finally(() => {
@@ -140,9 +136,7 @@ export default function ManageTableView() {
     } catch (e) {
       if (alive.current)
         setError(
-          e instanceof Error
-            ? e.message
-            : "No pudimos actualizar tu solicitud.",
+          bookingErrorMessage(e, "No pudimos actualizar tu solicitud."),
         );
     } finally {
       lock.current = false;

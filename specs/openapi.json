@@ -6441,6 +6441,11 @@
             "title": "Advanced Reports Available",
             "type": "boolean"
           },
+          "as_of": {
+            "format": "date-time",
+            "title": "As Of",
+            "type": "string"
+          },
           "billing": {
             "anyOf": [
               {
@@ -6484,6 +6489,16 @@
           "onboarding": {
             "$ref": "#/components/schemas/OnboardingStateResponse"
           },
+          "previous_comparable_summary": {
+            "$ref": "#/components/schemas/SalesSummaryResponse"
+          },
+          "previous_hourly": {
+            "items": {
+              "$ref": "#/components/schemas/SalesByHourRow"
+            },
+            "title": "Previous Hourly",
+            "type": "array"
+          },
           "previous_summary": {
             "$ref": "#/components/schemas/SalesSummaryResponse"
           },
@@ -6521,6 +6536,9 @@
           "story",
           "hourly",
           "previous_summary",
+          "as_of",
+          "previous_comparable_summary",
+          "previous_hourly",
           "timezone",
           "active_catalog_count",
           "tracked_inventory_count",
@@ -24453,33 +24471,11 @@
     }
   },
   "info": {
-    "title": "POS API",
+    "title": "Kova API",
     "version": "0.0.1"
   },
   "openapi": "3.1.0",
   "paths": {
-    "/": {
-      "get": {
-        "operationId": "root__get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Root  Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Root"
-      }
-    },
     "/api/v1/account/deletion": {
       "delete": {
         "operationId": "cancel_deletion_api_v1_account_deletion_delete",

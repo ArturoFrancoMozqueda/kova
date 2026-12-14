@@ -100,15 +100,27 @@ export default defineConfig({
       manifest: {
         name: "Kova",
         short_name: "Kova",
-        description: "POS multi-tenant offline-first para PyMEs en México",
+        description: "Caja, inventario y análisis para tu negocio",
         lang: "es-MX",
         theme_color: "#0F1117",
         background_color: "#F5F6FA",
         display: "standalone",
         start_url: "/register",
+        // PNG generados desde pwa-512.svg con scripts/generate-pwa-icons.mjs.
         icons: [
-          { src: "/icons/pwa-192.svg", sizes: "192x192", type: "image/svg+xml" },
-          { src: "/icons/pwa-512.svg", sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" },
+          { src: "/icons/pwa-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icons/pwa-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icons/pwa-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: "/icons/pwa-512.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+        ],
+        shortcuts: [
+          { name: "Caja", short_name: "Caja", url: "/register", icons: [{ src: "/icons/pwa-192.png", sizes: "192x192", type: "image/png" }] },
+          { name: "Ventas", short_name: "Ventas", url: "/orders", icons: [{ src: "/icons/pwa-192.png", sizes: "192x192", type: "image/png" }] },
+          { name: "Panel", short_name: "Panel", url: "/dashboard", icons: [{ src: "/icons/pwa-192.png", sizes: "192x192", type: "image/png" }] },
+        ],
+        screenshots: [
+          { src: "/showcase/current/register.jpg", sizes: "2160x1350", type: "image/jpeg", form_factor: "wide", label: "Caja de Kova en computadora" },
+          { src: "/showcase/current/mobile/register.jpg", sizes: "585x1266", type: "image/jpeg", form_factor: "narrow", label: "Caja de Kova en celular" },
         ],
       },
       workbox: {

@@ -474,6 +474,9 @@ it("links exact UUID records to the allowlisted source parameter", async () => {
   mount();
   await screen.findByText("Revisar entrega");
   expect(
+    screen.getAllByRole("link", { name: /Abrir registro:/ }).map((link) => link.textContent),
+  ).toEqual(["Abrir", "Abrir", "Abrir", "Abrir"]);
+  expect(
     screen
       .getAllByRole("link", { name: /Abrir registro:/ })
       .map((link) => link.getAttribute("href")),

@@ -26,6 +26,7 @@ import { listStock } from "@/inventory/api";
 import { formatMoney } from "@/orders/format";
 import { ModifierSelectionModal, type SelectedModifier } from "@/register/ModifierSelectionModal";
 import { RegisterProductCard } from "@/register/RegisterPresentation";
+import { RegisterProductPhoto } from "@/register/RegisterProductPhoto";
 import { confirmCustomerOrder, createCustomerOrder, getCustomerOrder, updateCustomerOrder } from "./api";
 import { channelLabels, fulfillmentLabels } from "./labels";
 import type { CustomerOrder, CustomerOrderInput, FulfillmentType, SourceChannel } from "./types";
@@ -439,13 +440,16 @@ function CustomerOrderFormSession({ orderId, incomingCustomerId, measurementScop
             <p className="mt-1 text-kova-muted">La disponibilidad está por confirmar. Conservamos tu pedido mientras vuelves a consultar.</p>
             <Button type="button" variant="outline" className="mt-3" disabled={stockRetrying || submitting} onClick={() => setStockAttempt(value => value + 1)}>{stockRetrying ? "Consultando existencias…" : "Volver a consultar existencias"}</Button>
           </div>}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {filteredProducts.map((product) => {
               const available = product.track_inventory && !stockError ? stock[product.id] : undefined;
               const disabled = !canIncrease(product.id, lines);
               return (
                 <RegisterProductCard
                   key={product.id}
+                  gridTile
+                  image={product.image_url ? <RegisterProductPhoto product={product} /> : undefined}
+                  accentSeed={product.category_id ?? null}
                   name={product.name}
                   price={product.price_amount}
                   ariaLabel={`Agregar ${product.name}`}
@@ -518,10 +522,12 @@ function CustomerOrderFormSession({ orderId, incomingCustomerId, measurementScop
             </CardContent>
           </Card>
 
-          <div className="grid gap-2 sm:grid-cols-3">
-            <Button variant="outline" disabled={submitting || customerLoading || Boolean(customerError)} onClick={() => void persist("save")}><Save className="mr-2 h-4 w-4" /> Guardar</Button>
-            <Button variant="secondary" disabled={submitting || customerLoading || Boolean(customerError)} onClick={() => void persist("confirm")}>Guardar y confirmar</Button>
+          <div className="grid gap-2">
             <Button disabled={submitting || customerLoading || Boolean(customerError)} onClick={() => void persist("checkout")}>{submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Confirmar y cobrar</Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="outline" disabled={submitting || customerLoading || Boolean(customerError)} onClick={() => void persist("save")}><Save className="h-4 w-4" /> Guardar</Button>
+              <Button variant="secondary" disabled={submitting || customerLoading || Boolean(customerError)} onClick={() => void persist("confirm")} className="whitespace-normal">Guardar y confirmar</Button>
+            </div>
           </div>
         </div>
       </fieldset>

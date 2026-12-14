@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
   BarChart3,
   Check,
+  ChefHat,
   Heart,
   PackageSearch,
   QrCode,
@@ -13,7 +14,7 @@ import type { PlanFeature } from "@/billing/entitlements";
 import type { CommercialPlan } from "@/billing/types";
 import { formatMoney } from "@/orders/format";
 import { copy } from "@/i18n/messages";
-import { SWEET_HOME_REPORTS } from "./demo/sweetHome";
+import { DEMO_REPORTS } from "./demo/demoBusiness";
 import {
   REGISTER_DEMO_CART,
   REGISTER_DEMO_TOTAL,
@@ -32,12 +33,16 @@ type PillarId = (typeof t.capabilities.pillars)[number]["id"];
 const PILLAR_ICONS: Record<PillarId, typeof ShoppingBag> = {
   cobra: ShoppingBag,
   controla: PackageSearch,
+  prepara: ChefHat,
   vende: QrCode,
   regresan: Heart,
   entiende: BarChart3,
 };
 
 const productName = (id: string) => demoProduct(id).name;
+// Costo ilustrativo de la receta del demo (leche + café), igual al ejemplo de
+// specs/recipes/recipes_on_sale.md. Decorativo, no es un dato de cliente.
+const DEMO_RECIPE_COST = 13.2;
 const productPrice = (id: string) => demoProduct(id).price;
 
 /**
@@ -126,13 +131,13 @@ export function ProblemSection() {
   );
 }
 
-/* Mini-interfaces decorativas por pilar: mismos datos de Sweet Home que el
+/* Mini-interfaces decorativas por pilar: mismos datos del negocio ficticio que el
    resto de la landing. El contenido real de cada pilar es la lista de texto. */
 function PillarPreview({ id }: { id: PillarId }): ReactNode {
   if (id === "cobra") {
     return (
       <div className={styles.preview}>
-        <span className={styles.previewLabel}>{t.sweetHome.currentSale}</span>
+        <span className={styles.previewLabel}>{t.demoBusiness.currentSale}</span>
         {Object.entries(REGISTER_DEMO_CART).map(([productId, qty]) => (
           <div key={productId} className={styles.previewRow}>
             <span>{qty} × {productName(productId)}</span>
@@ -140,12 +145,12 @@ function PillarPreview({ id }: { id: PillarId }): ReactNode {
           </div>
         ))}
         <div className={styles.previewChips}>
-          <span data-active="true">{t.sweetHome.paymentCash}</span>
-          <span>{t.sweetHome.paymentTransfer}</span>
-          <span>{t.sweetHome.paymentCard}</span>
+          <span data-active="true">{t.demoBusiness.paymentCash}</span>
+          <span>{t.demoBusiness.paymentTransfer}</span>
+          <span>{t.demoBusiness.paymentCard}</span>
         </div>
         <span className={styles.previewAction}>
-          {t.sweetHome.charge(formatMoney(REGISTER_DEMO_TOTAL))}
+          {t.demoBusiness.charge(formatMoney(REGISTER_DEMO_TOTAL))}
         </span>
       </div>
     );
@@ -154,7 +159,7 @@ function PillarPreview({ id }: { id: PillarId }): ReactNode {
     return (
       <div className={styles.preview}>
         <span className={styles.previewLabel}>
-          {t.sweetHome.lowStockCount(TOUR_INVENTORY.filter((item) => item.after <= item.threshold).length)}
+          {t.demoBusiness.lowStockCount(TOUR_INVENTORY.filter((item) => item.after <= item.threshold).length)}
         </span>
         {TOUR_INVENTORY.slice(0, 3).map((item) => (
           <div key={item.id} className={styles.previewRow} data-warn={item.after <= item.threshold ? "true" : undefined}>
@@ -165,11 +170,28 @@ function PillarPreview({ id }: { id: PillarId }): ReactNode {
       </div>
     );
   }
+  if (id === "prepara") {
+    const d = t.demoBusiness;
+    return (
+      <div className={styles.preview}>
+        <span className={styles.previewLabel}>{d.recipeLabel(productName("capuchino"))}</span>
+        {d.recipeLines.map((line) => (
+          <div key={line.name} className={styles.previewRow}>
+            <span>{line.name}</span>
+            <strong>{line.qty}</strong>
+          </div>
+        ))}
+        <span className={styles.previewAction}>
+          {d.recipeCost} {formatMoney(DEMO_RECIPE_COST)}
+        </span>
+      </div>
+    );
+  }
   if (id === "vende") {
     return (
       <div className={`${styles.preview} ${styles.previewMenu}`}>
         <div>
-          <span className={styles.previewLabel}>{t.sweetHome.shopName}</span>
+          <span className={styles.previewLabel}>{t.demoBusiness.shopName}</span>
           {["cold-brew", "capuchino", "croissant"].map((productId) => (
             <div key={productId} className={styles.previewRow}>
               <span>{productName(productId)}</span>
@@ -186,7 +208,7 @@ function PillarPreview({ id }: { id: PillarId }): ReactNode {
   if (id === "regresan") {
     return (
       <div className={`${styles.preview} ${styles.previewCard}`}>
-        <span className={styles.previewLabel}>{t.sweetHome.shopName}</span>
+        <span className={styles.previewLabel}>{t.demoBusiness.shopName}</span>
         <strong className={styles.previewBig}>120 pts</strong>
         <span className={styles.previewMeter}><span style={{ width: "80%" }} /></span>
         <QrCode size={28} strokeWidth={1.4} className={styles.previewCardQr} />
@@ -196,11 +218,11 @@ function PillarPreview({ id }: { id: PillarId }): ReactNode {
   return (
     <div className={styles.preview}>
       <span className={styles.previewLabel}>
-        {t.sweetHome.bestHoursSummary(SWEET_HOME_REPORTS.bestHoursLabel)}
+        {t.demoBusiness.bestHoursSummary(DEMO_REPORTS.bestHoursLabel)}
       </span>
-      <strong className={styles.previewBig}>{formatMoney(SWEET_HOME_REPORTS.netSales)}</strong>
+      <strong className={styles.previewBig}>{formatMoney(DEMO_REPORTS.netSales)}</strong>
       <div className={styles.previewBars}>
-        {SWEET_HOME_REPORTS.hourly.map((bar) => (
+        {DEMO_REPORTS.hourly.map((bar) => (
           <span key={bar.label} data-best={bar.best ? "true" : undefined} style={{ height: `${bar.pct}%` }} />
         ))}
       </div>

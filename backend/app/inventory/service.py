@@ -103,9 +103,12 @@ def _stock_body(
 def _tracked_product_for_update(db: Session, *, tenant_id: UUID, product_id: UUID) -> Product:
     product = repo.get_product_for_update(db, tenant_id=tenant_id, product_id=product_id)
     if not product:
-        raise not_found("Product not found")
+        raise not_found("No encontramos este producto. Actualiza el catálogo e intenta de nuevo.")
     if not product.track_inventory:
-        raise bad_request("Product does not track inventory")
+        raise bad_request(
+            "Este producto no lleva control de inventario. Actívalo en el catálogo para ajustar "
+            "existencias."
+        )
     return product
 
 
@@ -430,7 +433,7 @@ def update_low_stock_threshold(
 
     product = repo.get_product_for_update(db, tenant_id=tenant_id, product_id=product_id)
     if not product:
-        raise not_found("Product not found")
+        raise not_found("No encontramos este producto. Actualiza el catálogo e intenta de nuevo.")
     product.low_stock_threshold = body.low_stock_threshold
     db.flush()
     response_body = _stock_body(db, tenant_id=tenant_id, product=product)

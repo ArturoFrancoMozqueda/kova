@@ -112,7 +112,7 @@ export function AssistantConversation({ messages, run, busy, onCancel, empty, co
           {!messages.some(message => message.data.run_id === run.id) ? <AnswerEvidence data={run.data} compact={compact} /> : null}
         </div> : null}
         {generating ? <div role="status" className="flex items-center gap-3 rounded-kova-lg bg-kova-mist/60 px-3 py-2"><Loader2 size={16} className="shrink-0 animate-spin text-kova-blue motion-reduce:animate-none" /><p className="flex-1 text-sm text-kova-muted">{run?.status === "queued" ? "Preparando tu consulta…" : "Consultando los datos de tu negocio…"}</p><Button variant="ghost" disabled={busy} className="px-2 text-xs" onClick={onCancel}>Cancelar</Button></div> : null}
-        {run?.status === "failed" && run.data.limit_kind && run.data.retry_at ? <p role="status" className="rounded-kova-lg bg-kova-mist p-3 text-xs leading-5 text-kova-muted">Puedes volver a consultar con IA después de {new Date(run.data.retry_at).toLocaleString("es-MX", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}. Mientras tanto, pregunta cuánto vendiste hoy, qué productos se venden más o cómo importar tu catálogo.</p> : null}
+        {run?.status === "failed" && run.data.limit_kind && run.data.retry_at ? <p role="status" className="rounded-kova-lg bg-kova-mist p-3 text-xs leading-5 text-kova-muted">Puedes volver a hacer preguntas abiertas después del {new Date(run.data.retry_at).toLocaleString("es-MX", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. Mientras tanto, pregunta cuánto vendiste hoy, qué productos se venden más o cómo importar tu catálogo.</p> : null}
         {children}
       </div>
     </div>
@@ -145,11 +145,12 @@ export function AssistantComposer({ id, value, onChange, onSubmit, disabled, rea
 export function AssistantUsage({ usage }: { usage: Usage }) {
   const percent = usage.tenant_limit > 0 ? Math.min(100, Math.max(0, usage.tenant_used / usage.tenant_limit * 100)) : 0;
   const paused = usage.limit_kind && usage.limit_kind !== "available";
-  const label = usage.limit_kind === "temporary" ? "La IA tiene una pausa temporal" : usage.limit_kind === "provider_monthly" ? "La capacidad mensual compartida de IA se agotó" : usage.limit_kind === "provider_daily" ? "La capacidad compartida de IA se agotó" : "Tu negocio alcanzó su cuota de IA";
-  const recovery = new Date(usage.retry_at ?? usage.reset_at).toLocaleString("es-MX", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  const dailyReset = new Date(usage.reset_at).toLocaleString("es-MX", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const label = usage.limit_kind === "temporary" ? "El asistente tiene una pausa temporal" : usage.limit_kind === "provider_monthly" ? "El asistente alcanzó su límite del mes" : usage.limit_kind === "provider_daily" ? "El asistente alcanzó su límite general de hoy" : "Tu negocio usó todas las consultas de hoy";
+  const longDate: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" };
+  const recovery = new Date(usage.retry_at ?? usage.reset_at).toLocaleString("es-MX", longDate);
+  const dailyReset = new Date(usage.reset_at).toLocaleString("es-MX", longDate);
   return <details className="max-w-full rounded-kova-lg border border-kova-border bg-white px-3 text-xs text-kova-muted">
-    <summary className="min-h-11 cursor-pointer py-3 font-medium focus-visible:outline-kova-blue">{paused ? label : `Uso del asistente · ${Math.round(percent)}% de la cuota diaria`}</summary>
-    <div className="max-w-xs space-y-2 border-t border-kova-border pb-3 pt-2"><p>Cuota diaria compartida: {usage.tenant_used.toLocaleString("es-MX")} / {usage.tenant_limit.toLocaleString("es-MX")} {usage.unit === "tokens" ? "tokens" : usage.unit === "neurons" ? "neuronas" : "unidades"}</p><div className="h-1.5 overflow-hidden rounded-full bg-kova-mist"><div className="h-full rounded-full bg-kova-blue" style={{ width: `${percent}%` }} /></div><p className="leading-5">Incluye consumo estimado y reservas pendientes · {usage.window === "rolling_24h" ? "Se libera gradualmente; próxima recuperación" : "Se renueva"} {dailyReset}</p>{paused ? <p className="leading-5">Próxima recuperación de IA: {recovery}</p> : null}<p className="leading-5">La ayuda y los reportes directos siguen disponibles.</p></div>
+    <summary className="min-h-11 cursor-pointer py-3 font-medium focus-visible:outline-kova-blue">{paused ? label : `Consultas de hoy: ${Math.round(percent)} %`}</summary>
+    <div className="max-w-xs space-y-2 border-t border-kova-border pb-3 pt-2"><p>Tu negocio lleva {Math.round(percent)} % de las consultas disponibles hoy.</p><div className="h-1.5 overflow-hidden rounded-full bg-kova-mist"><div className="h-full rounded-full bg-kova-blue" style={{ width: `${percent}%` }} /></div><p className="leading-5">{usage.window === "rolling_24h" ? "Las consultas se liberan poco a poco; la próxima, el" : "Se renuevan el"} {dailyReset}</p>{paused ? <p className="leading-5">El asistente vuelve a responder preguntas abiertas el {recovery}</p> : null}<p className="leading-5">La ayuda y los reportes directos siguen disponibles.</p></div>
   </details>;
 }

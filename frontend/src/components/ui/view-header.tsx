@@ -27,7 +27,7 @@ export function ViewHeader({
           {eyebrow ? (
             <p className="mb-1 text-sm font-medium text-kova-blue">{eyebrow}</p>
           ) : null}
-            <h1 className="text-3xl font-semibold leading-tight tracking-[-0.04em] text-kova-ink lg:text-[2rem]">{title}</h1>
+          <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight text-kova-ink lg:text-[2rem]">{title}</h1>
         </div>
         {actions}
       </div>

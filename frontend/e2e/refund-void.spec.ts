@@ -134,8 +134,8 @@ test("refund and void modals post to the order APIs", async ({ page }) => {
   refundCreated = false;
   await page.goto("/orders/demo");
   await page.getByRole("button", { name: /^cancelar$/i }).click();
-  await page.getByLabel(/revierte el inventario de la orden/i).check();
-  await page.getByRole("button", { name: /cancelar orden/i }).click();
+  await page.getByLabel(/revierte el inventario de la venta/i).check();
+  await page.getByRole("button", { name: /cancelar venta/i }).click();
   await expect(page.getByText(/venta cancelada/i)).toBeVisible();
 });
 

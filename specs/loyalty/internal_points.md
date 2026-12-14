@@ -1,6 +1,7 @@
 # Lealtad interna por cliente y sucursal
 
-Estado: implementación en curso, 2026-10-19. Puntos internos; no dinero ni descuento POS.
+Estado: implementación en curso, 2026-10-19; acreditación al cobrar, 2026-12-13. Puntos
+internos; no dinero ni descuento POS.
 
 El propietario configura explícitamente por sucursal una política opt-in: importe MXN por tramo
 (`spend_amount`) y puntos por tramo (`points_per_step`). El estado inicial es desactivado y ambos
@@ -22,6 +23,25 @@ con la tasa original. Una anulación revierte los puntos que aún quedaban de es
 por fecha/ID de las devoluciones es determinista. El procesamiento es acotado e idempotente;
 no vuelve a acumular al editar una política ni altera ventas, pagos, inventario o caja.
 
+## Acreditación al cobrar
+
+Todo negocio con la política habilitada, el plan que incluye lealtad y acceso comercial recibe
+los puntos en la misma transacción que registra la venta (POS en línea, sincronización offline,
+cobro de recompensa, pedido o cuenta de mesa cobrados); no depende de una cohorte del worker ni
+de pulsar "Actualizar movimientos". Una devolución o anulación aplica su reversa en su propia
+transacción. Se usan exactamente las reglas del procesador: revisión vigente al registrar la
+venta, autorizante propietario activo, cliente activo, elegibilidad del plan congelada en la
+venta y efecto único por venta (`uq_loyalty_effect`). Un reintento con la misma
+Idempotency-Key o un reenvío offline con el mismo `client_uuid` devuelve la venta original y
+no acredita dos veces.
+
+La acreditación nunca bloquea ni hace fallar la venta: intenta el bloqueo asesor de la sucursal
+sin esperar (quien cobra ya tiene bloqueos de producto y turno) y trabaja en un savepoint. Si
+el libro está ocupado (política, canje, procesamiento o cobro de recompensa en curso) o algo
+falla, la venta se guarda y el efecto queda pendiente; `POST /process` y el worker lo
+materializan después con las mismas reglas. Ventas anteriores a este cambio también quedan
+pendientes hasta ese procesamiento.
+
 Los canjes requieren propietario, cliente activo, saldo esperado, puntos positivos, descripción
 de beneficio y confirmación explícita. Sólo registran un débito de puntos; no certifican entrega,
 no reservan productos, no aplican descuentos y no procesan cobros. Si posteriormente hay una
@@ -39,8 +59,9 @@ Todas las rutas `/api/v1/loyalty` requieren propietario y acceso comercial. GET 
 política y cuentas paginadas; GET `/customers/{id}` expone saldo y ledger paginado, con
 `adjustments_pending` cuando hay devolución/anulación sin materializar. PUT `/policy` y
 POST `/customers/{id}/redeem` requieren Idempotency-Key y versión/saldo esperado. POST `/process`
-materializa como máximo cien entradas por pasada, priorizando reversas pendientes. El worker
-privado usa el mismo servicio con tenant/sucursal explícitos y cohorte autorizada.
+materializa como máximo cien entradas por pasada, priorizando reversas pendientes; ahora solo
+recupera efectos diferidos o históricos. El worker privado usa el mismo servicio con
+tenant/sucursal explícitos y cohorte autorizada.
 
 El canje toma el mismo bloqueo de las ventas fuente que utilizan devolución/anulación antes
 de verificar ajustes pendientes y saldo. El bloqueo asesor por sucursal serializa política,

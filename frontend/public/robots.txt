@@ -29,8 +29,6 @@ Disallow: /settings
 Disallow: /configuracion
 Disallow: /billing
 Disallow: /sync-queue
-Disallow: /kova-showcase-video
-Disallow: /dev/
 Disallow: /api/
 
 Sitemap: https://kovasuite.com/sitemap.xml

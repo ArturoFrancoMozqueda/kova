@@ -257,7 +257,7 @@ test("network-error sale remains recoverable and clears on retry", async ({
   await page.getByLabel(/efectivo recibido/i).fill("20.00");
   await page.getByRole("button", { name: /^cobrar$/i }).click();
   await expect(
-    page.getByRole("paragraph").filter({ hasText: "Venta guardada en este dispositivo" }),
+    page.getByRole("heading", { name: "Venta guardada en este dispositivo", exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/pendiente de sincronizar/i).first()).toBeVisible();
   await expect.poll(() => syncCallCount).toBeGreaterThanOrEqual(1);
@@ -365,7 +365,7 @@ test("server-error sale appears in dead letter and succeeds on retry", async ({ 
   // The payment remains a durable queued sale. Recovery must retry that UUID,
   // rather than restore a cart that can record the same paid sale again.
   await expect(page.getByRole("alert")).toHaveText(/la venta sigue guardada en este dispositivo y requiere revisión/i);
-  await expect(page.getByRole("paragraph").filter({ hasText: "Venta guardada en este dispositivo" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Venta guardada en este dispositivo", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: /revisar ventas pendientes/i }).first()).toHaveAttribute("href", "/sync-queue");
   await expect.poll(readStoredSales).toEqual([{
     client_uuid: capturedClientUuid,
@@ -449,7 +449,7 @@ test("cold offline: register renders catalog from IndexedDB cache and queues a s
   await page.getByRole("radio", { name: /transferencia/i }).click();
   await page.getByRole("button", { name: /^cobrar$/i }).click();
   await expect(
-    page.getByRole("paragraph").filter({ hasText: "Venta guardada en este dispositivo" }),
+    page.getByRole("heading", { name: "Venta guardada en este dispositivo", exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/pendiente de sincronizar/i).first()).toBeVisible();
 
@@ -496,7 +496,7 @@ test("offline sale exposes a printable local receipt before synchronization", as
   await expect(receiptDialog.getByText(/pendiente de sincronizar/i)).toBeVisible();
   await expect(receiptDialog.getByText(/folio local [a-f0-9]{8}/i)).toBeVisible();
   await expect(receiptDialog.getByText(/1 x Concha/i)).toBeVisible();
-  await expect(receiptDialog.getByRole("link", { name: /abrir orden/i })).toHaveCount(0);
+  await expect(receiptDialog.getByRole("link", { name: /abrir venta/i })).toHaveCount(0);
 
   await receiptDialog.getByRole("button", { name: /imprimir recibo/i }).click();
   await expect(page.locator("body")).toHaveAttribute("data-print-called", "true");
@@ -532,7 +532,7 @@ test("duplicate sync of same client_uuid returns same order (idempotency)", asyn
   await page.getByRole("button", { name: /^cobrar$/i }).click();
 
   await expect(page.getByRole("status")).toHaveText(/venta completada\.?/i);
-  await expect(page.getByRole("link", { name: /abrir orden/i })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: /abrir venta/i })).toHaveAttribute(
     "href",
     `/orders/${syncedOrderId}`,
   );

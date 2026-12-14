@@ -18,6 +18,10 @@ from app.modifiers.schemas import (
 )
 from app.shared.exceptions import bad_request, not_found
 
+
+def _options_label(count: int) -> str:
+    return "opción" if count == 1 else "opciones"
+
 # ─── Modifier groups ─────────────────────────────────────────────────────────
 
 def list_modifier_groups(db: Session, *, tenant_id: UUID) -> list[ModifierGroupResponse]:
@@ -394,7 +398,10 @@ def validate_and_price_modifiers_batch(
         for opt_id in modifier_option_ids:
             option = options.get(opt_id)
             if not option:
-                raise bad_request(f"Modifier option {opt_id} not found")
+                raise bad_request(
+                    "No encontramos una de las opciones elegidas. Actualiza el producto e intenta "
+                    "de nuevo."
+                )
             option_map[opt_id] = option
             selected_by_group.setdefault(option.group_id, []).append(option)
 
@@ -410,13 +417,13 @@ def validate_and_price_modifiers_batch(
 
             if group.is_required and count < group.min_selections:
                 raise bad_request(
-                    f"Modifier group '{group.name}' requires at least "
-                    f"{group.min_selections} selection(s)"
+                    f"Selecciona al menos {group.min_selections} "
+                    f"{_options_label(group.min_selections)} en «{group.name}»."
                 )
             if count > group.max_selections:
                 raise bad_request(
-                    f"Modifier group '{group.name}' allows at most "
-                    f"{group.max_selections} selection(s)"
+                    f"Selecciona como máximo {group.max_selections} "
+                    f"{_options_label(group.max_selections)} en «{group.name}»."
                 )
 
             for option in selected:
@@ -433,7 +440,9 @@ def validate_and_price_modifiers_batch(
         assigned_group_ids = {a.modifier_group_id for a in product_assignments}
         for option in option_map.values():
             if option.group_id not in assigned_group_ids:
-                raise bad_request("Modifier option not valid for this product")
+                raise bad_request(
+                    "La opción elegida no aplica a este producto. Revisa la selección."
+                )
 
         results.append((total_delta, snapshots))
     return results
@@ -447,7 +456,7 @@ def _get_group(db: Session, *, tenant_id: UUID, group_id: UUID) -> ModifierGroup
         ModifierGroup.tenant_id == tenant_id,
     ).first()
     if not group:
-        raise not_found("Modifier group not found")
+        raise not_found("No encontramos este grupo de modificadores. Actualiza el catálogo.")
     return group
 
 
@@ -457,7 +466,7 @@ def _get_product(db: Session, *, tenant_id: UUID, product_id: UUID) -> Product:
         Product.tenant_id == tenant_id,
     ).first()
     if not product:
-        raise not_found("Product not found")
+        raise not_found("No encontramos este producto. Actualiza el catálogo e intenta de nuevo.")
     return product
 
 
@@ -470,7 +479,7 @@ def _get_option(
         ModifierOption.group_id == group_id,
     ).first()
     if not option:
-        raise not_found("Modifier option not found")
+        raise not_found("No encontramos esta opción. Actualiza el catálogo.")
     return option
 
 

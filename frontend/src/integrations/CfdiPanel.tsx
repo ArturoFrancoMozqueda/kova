@@ -74,10 +74,10 @@ export function CfdiPanel({
     onConnectionLabel(
       connection?.connected
         ? environment === "test"
-          ? "Conectada en pruebas"
+          ? "Modo de prueba (sin validez fiscal)"
           : liveReady
-            ? "Conectada en Live"
-            : "Live requiere revisión"
+            ? "Facturación real activa"
+            : "Facturación real por revisar"
         : "Sin conectar",
     );
   }, [
@@ -157,10 +157,10 @@ export function CfdiPanel({
           />
           <section className="rounded-2xl border border-border p-5 space-y-3">
             <h2 className="font-semibold">
-              Preparar solicitudes para{" "}
+              Preparar solicitudes ·{" "}
               {environment === "test"
-                ? "Test · Sin validez fiscal"
-                : "Live · Emisión fiscal real"}
+                ? "Modo de prueba (sin validez fiscal)"
+                : "Facturación real"}
             </h2>
             <p className="text-sm text-muted-foreground">
               Selecciona una solicitud guardada. La emisión requiere
@@ -197,7 +197,7 @@ export function CfdiPanel({
                         {activeDocument && (
                           <p className="text-xs text-muted-foreground">
                             Ya existe un documento o intento activo en este
-                            ambiente. Consulta su estado.
+                            modo. Consulta su estado.
                           </p>
                         )}
                       </div>

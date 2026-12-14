@@ -21,6 +21,7 @@ _EMAIL_KINDS = {
     "verification",
     "welcome",
     "payment_receipt",
+    "payment_failed",
     "trial_ending",
     "invitation",
     "password_reset",
@@ -48,7 +49,7 @@ def _send(*, to: str, subject: str, html: str, kind: str) -> bool:
             "text": plain_text_email(html) or subject,
             "reply_to": SUPPORT_EMAIL,
         }
-        if kind in {"welcome", "payment_receipt"}:
+        if kind in {"welcome", "payment_receipt", "payment_failed"}:
             # Reconciliation and signed events may confirm the same message.
             # Stable content + recipient gives provider-level idempotency for
             # the billing email, without exposing identifiers or changing gates.
@@ -139,6 +140,59 @@ def send_payment_receipt_email(
         body_html=muted(f"Detalles de tu suscripción en {link('Suscripción', billing_url)}."),
     )
     _send(to=to, subject="Recibo de pago — Kova", html=html, kind="payment_receipt")
+
+
+def send_payment_failed_email(
+    *,
+    to: str,
+    amount_minor_units: int | None,
+    currency: str,
+    grace_ends_text: str,
+    invoice_number: str | None = None,
+) -> bool:
+    """Tell the owner a subscription charge failed, how much, and until when access lasts."""
+    billing_url = f"{settings.frontend_url}/settings/billing"
+    rows: list[tuple[str, str]] = []
+    charge = "tu suscripción"
+    if amount_minor_units is not None:
+        amount_str = f"${Decimal(amount_minor_units) / Decimal(100):,.2f} {currency.upper()}"
+        rows.append(("Monto pendiente", escape(amount_str)))
+        charge = amount_str
+    rows.append(("Fecha límite", escape(grace_ends_text)))
+    if invoice_number:
+        rows.append(("Folio", escape(invoice_number)))
+    html = render_email(
+        preheader=(
+            f"No pudimos cobrar {charge}. Actualiza tu método de pago antes del "
+            f"{grace_ends_text} para seguir vendiendo."
+        ),
+        heading="No pudimos cobrar tu suscripción",
+        eyebrow="Pago pendiente",
+        intro_html=(
+            p("Intentamos cobrar tu suscripción a Kova y el pago no se completó.")
+            + p(
+                "Tu negocio sigue operando normalmente hasta la fecha límite. Actualiza tu "
+                "método de pago antes de esa fecha para no perder el acceso a ventas, "
+                "inventario y reportes."
+            )
+        ),
+        cta_label="Actualizar método de pago",
+        cta_url=billing_url,
+        detail_html=kv_table(rows),
+        body_html=(
+            muted(
+                "Si ya actualizaste tu método de pago o el cobro se aprobó, "
+                "puedes ignorar este mensaje."
+            )
+            + fallback_link(billing_url, "actualiza tu método de pago")
+        ),
+    )
+    return _send(
+        to=to,
+        subject="No pudimos cobrar tu suscripción de Kova",
+        html=html,
+        kind="payment_failed",
+    )
 
 
 def send_trial_ending_email(*, to: str, trial_ends_iso: str) -> bool:

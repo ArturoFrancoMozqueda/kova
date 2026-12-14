@@ -134,7 +134,7 @@ def signup(
 )
 def verify_email(body: VerifyEmailRequest, db: Session = Depends(get_privileged_db)):
     service.verify_email(db, token=body.token)
-    return MessageResponse(message="Email verified.")
+    return MessageResponse(message="Tu correo quedó verificado.")
 
 
 @router.post(
@@ -158,7 +158,9 @@ def resend_verification(
     service.resend_verification_for_user(
         db, user=user, ip_address=request_client_ip(request)
     )
-    return MessageResponse(message="Verification email sent.")
+    return MessageResponse(
+        message="Te enviamos un correo de verificación. Revisa tu bandeja de entrada."
+    )
 
 
 @router.post("/login", dependencies=[Depends(rate_limit(20, key="auth-login", fail_closed=True))])
@@ -201,7 +203,7 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_priv
     refresh_token = request.cookies.get("refresh_token")
     if not refresh_token:
         from app.shared.exceptions import unauthorized
-        raise unauthorized("No refresh token")
+        raise unauthorized("Tu sesión terminó. Inicia sesión de nuevo.")
     new_access, new_refresh = service.refresh_session(db, refresh_token=refresh_token)
     _set_auth_cookies(response, new_access, new_refresh)
     return {"message": "Token refreshed."}
@@ -260,7 +262,7 @@ def password_reset_request(
     )
     plain = service.request_password_reset(db, email=body.email)
     dev_token = plain if settings.app_env == "local" else None
-    msg = "If that email exists, a reset link has been sent."
+    msg = "Si el correo está registrado, te enviamos un enlace para cambiar tu contraseña."
     return MessageResponse(message=msg, dev_reset_token=dev_token)
 
 
@@ -272,7 +274,7 @@ def password_reset_confirm(
     body: PasswordResetConfirmBody, db: Session = Depends(get_privileged_db)
 ):
     service.confirm_password_reset(db, token=body.token, new_password=body.new_password)
-    return MessageResponse(message="Password updated.")
+    return MessageResponse(message="Tu contraseña se actualizó. Ya puedes iniciar sesión.")
 
 
 @router.get("/me", response_model=MeResponse)

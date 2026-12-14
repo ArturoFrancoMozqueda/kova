@@ -27,4 +27,20 @@ describe("WeeklyKpiChart", () => {
     expect(monday).toHaveAttribute("aria-pressed", "true");
     expect(tuesday).toHaveAttribute("aria-pressed", "false");
   });
+
+  it("uses an area chart and a keyboard-accessible picker for a longer period", () => {
+    const data = Array.from({ length: 30 }, (_, day) => ({
+      id: String(day + 1),
+      label: String(day + 1),
+      fullLabel: `Día ${day + 1}`,
+      value: day,
+      valueLabel: `$${day}.00`,
+    }));
+    render(<WeeklyKpiChart data={data} />);
+    expect(screen.getByRole("img", { name: "Tendencia de ventas netas" })).toBeInTheDocument();
+    const picker = screen.getByRole("combobox", { name: "Consultar importe" });
+    expect(picker).toHaveValue("30");
+    fireEvent.change(picker, { target: { value: "1" } });
+    expect(screen.getByText("Día 1: $0.00")).toBeInTheDocument();
+  });
 });

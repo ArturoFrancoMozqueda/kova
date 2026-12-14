@@ -743,7 +743,7 @@ function CrmWorkspace({ identity, canCreate }: { identity: WorkspaceIdentity; ca
                           variant="outline"
                           disabled={busy || !online}
                           onClick={() => setConfirmWithdrawal(consent.id)}
-                          aria-label={`Retirar permiso ${consent.channel} ${consent.purpose}`}
+                          aria-label={`Retirar permiso de ${consent.channel === "whatsapp" ? "WhatsApp" : "correo"} para ${consent.purpose === "transactional" ? "avisos de pedidos" : "promociones y recompra"}`}
                         >
                           Retirar permiso
                         </Button>

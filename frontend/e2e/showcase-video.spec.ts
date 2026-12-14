@@ -4,6 +4,13 @@
 // cuando el film del producto se convirtió en el hero.
 import { expect, test, type Page } from "./fixtures";
 
+// La ruta sólo existe en desarrollo (`import.meta.env.DEV`): el build
+// publicado no la incluye, así que la suite sobre el build la omite.
+test.skip(
+  process.env.PLAYWRIGHT_TARGET !== "dev",
+  "La ruta de exportación de video sólo existe con el servidor de desarrollo.",
+);
+
 async function expectNoHorizontalOverflow(page: Page) {
   const overflow = await page.evaluate(() => {
     const el = document.documentElement;

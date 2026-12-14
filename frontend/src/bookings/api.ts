@@ -1,4 +1,24 @@
-import { resolveApiErrorMessage } from "@/lib/apiError";
+import { copy } from "@/i18n/messages";
+import { safeUserMessage } from "@/lib/apiError";
+
+const DEFAULT_FAILURE =
+  "No pudimos confirmar la reserva. Vuelve a consultar antes de enviarla otra vez.";
+// A diner is not a team member: never suggest asking a manager for access.
+export const PUBLIC_FORBIDDEN_MESSAGE =
+  "Esta agenda no está disponible en este momento. Comunícate con el negocio para reservar.";
+
+function publicFailureMessage(status: number, detail: unknown): string {
+  if (status === 403) return PUBLIC_FORBIDDEN_MESSAGE;
+  if (status >= 500) return copy.errors.server;
+  return safeUserMessage(detail, DEFAULT_FAILURE);
+}
+
+/** Text safe to show on a public booking page for any failure. */
+export function bookingErrorMessage(failure: unknown, fallback: string): string {
+  return failure instanceof BookingError
+    ? safeUserMessage(failure.message, fallback)
+    : fallback;
+}
 export class BookingError extends Error {
   constructor(
     message: string,
@@ -29,12 +49,7 @@ export async function publicBookingRequest<T>(
     if (!response.ok) {
       const payload = await response.json().catch(() => null);
       throw new BookingError(
-        resolveApiErrorMessage(
-          { status: response.status },
-          typeof payload?.detail === "string"
-            ? payload.detail
-            : "No pudimos confirmar la reserva. Vuelve a consultar antes de enviarla otra vez.",
-        ),
+        publicFailureMessage(response.status, payload?.detail),
         response.status,
       );
     }

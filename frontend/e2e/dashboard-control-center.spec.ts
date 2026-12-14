@@ -37,10 +37,12 @@ for (const width of [320, 390, 768, 1440, 1920]) {
     await expect(control.getByText("10 ventas completadas", { exact: true })).toBeVisible();
     await expect(control.getByText("1 producto por reponer", { exact: true })).toBeVisible();
     await expect(control.getByRole("heading", { level: 3 })).toHaveCount(5);
-    for (const path of ["/register", "/orders", "/pedidos", "/quotes", "/shifts", "/inventory", "/catalog", "/replenishment", "/purchasing", "/customers", "/crm", "/commercial-requests", "/followups", "/loyalty", "/settings/public-catalog", "/operations-queue", "/appointments", "/service-cases", "/inbox", "/reports", "/expenses", "/reconciliation", "/settings", "/automations", "/settings/integrations", "/settings/billing"]) {
+    for (const path of ["/register", "/orders", "/pedidos", "/quotes", "/shifts", "/inventory", "/catalog", "/replenishment", "/purchasing", "/customers", "/crm", "/commercial-requests", "/followups", "/loyalty", "/settings/public-catalog", "/operations-queue", "/appointments", "/service-cases", "/inbox", "/reports", "/expenses", "/settings", "/automations", "/settings/integrations", "/settings/billing"]) {
       await expect(control.locator(`a[href="${path}"]`)).toBeVisible();
     }
     await expect(control.locator('a[href="/assistant"]')).toHaveCount(0);
+    // Hidden until it reads a real bank statement format.
+    await expect(control.locator('a[href="/reconciliation"]')).toHaveCount(0);
     await expect(control.locator('a[href="/settings/channels"]')).toHaveCount(0);
     await page.getByRole("radio", { name: "7 días", exact: true }).click();
     await expect(control.getByText("70 ventas completadas", { exact: true })).toBeVisible();

@@ -40,7 +40,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { LogoMark } from "@/components/brand/Logo";
 import { copy } from "@/i18n/messages";
-import SweetHomeRegisterDemo from "@/landing/demo/SweetHomeRegisterDemo";
+import RegisterDemo from "@/landing/demo/RegisterDemo";
 import ShowcaseCursor from "@/landing/showcase/ShowcaseCursor";
 import { useInView, useShowcaseDirector } from "@/landing/showcase/useShowcaseDirector";
 
@@ -86,7 +86,7 @@ const SCENES: Scene[] = [
     id: "pos",
     caption: steps[0],
     render: (animate) => (
-      <SweetHomeRegisterDemo interactive={!animate} autoPlay={animate} />
+      <RegisterDemo interactive={!animate} autoPlay={animate} />
     ),
   },
   { id: "inventory", caption: steps[1], render: () => <ProductCapture src="/showcase/inventory.png" alt="Vista real sanitizada del inventario de Kova" position="center top" /> },

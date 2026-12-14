@@ -220,7 +220,7 @@ test("billing page shows past due recovery and return states", async ({ page }) 
   // A delayed checkout return and an existing unpaid subscription each need
   // their own recovery contact. Both links intentionally coexist here.
   const delayedConfirmation = page.getByText(/no repitas el pago/i);
-  const paymentRecovery = page.getByText(/tu suscripción tiene un pago pendiente/i).locator("..");
+  const paymentRecovery = page.getByRole("region", { name: /no pudimos cobrar tu suscripci[óo]n/i });
   await expect(delayedConfirmation.getByRole("link", { name: /contactar soporte/i })).toHaveAttribute(
     "href", "mailto:soporte@kovasuite.com",
   );
@@ -229,7 +229,7 @@ test("billing page shows past due recovery and return states", async ({ page }) 
   );
   await expect(page.getByRole("link", { name: /contactar soporte/i })).toHaveCount(2);
   await expect(page.getByRole("button", { name: /activar por/i })).toHaveCount(0);
-  await expect(page.getByText(/pago vencido\. recupera la suscripci[óo]n para mantener acceso sin interrupciones/i)).toBeVisible();
+  await expect(paymentRecovery.getByText(/el periodo de gracia termin[óo]\. actualiza tu m[ée]todo de pago/i)).toBeVisible();
   await expect(page.getByText(/fin del periodo de gracia/i)).toBeVisible();
 });
 
@@ -290,7 +290,10 @@ for (const status of ["past_due", "unpaid"] as const) {
 
     await page.goto("/settings/billing");
 
-    const paymentRecovery = page.getByText(/tu suscripción tiene un pago pendiente/i).locator("..");
+    // past_due shows one payment-failed card; unpaid keeps the support recovery block.
+    const paymentRecovery = status === "past_due"
+      ? page.getByRole("region", { name: /no pudimos cobrar tu suscripci[óo]n/i })
+      : page.getByText(/tu suscripción tiene un pago pendiente/i).locator("..");
     await expect(paymentRecovery).toBeVisible();
     await expect(paymentRecovery.getByRole("link", { name: /contactar soporte/i })).toHaveAttribute(
       "href", "mailto:soporte@kovasuite.com",

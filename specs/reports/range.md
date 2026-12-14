@@ -98,6 +98,9 @@ Basic range reporting helps beta tenants understand daily sales and catch operat
 - Employee sales is hidden from roles without `reports.view_all`.
 - Refund reasons aggregate only tenant-scoped refund rows.
 - Sales by day answers which days sold more without forcing a low-day conclusion when there is not enough data.
+- The sales trend fits the available width. Up to 14 non-negative daily values use bars.
+  Longer periods and periods with negative net sales use an area chart with a date picker
+  that includes every day and its net amount.
 - Sales by daypart is the primary time-of-day insight and hourly sales remains drill-down detail.
 - Recommended actions have a type of `opportunity`, `risk`, `good_signal`, or `operational_improvement`.
 - Recommended actions are specific to the period data and are omitted when no supporting data exists.

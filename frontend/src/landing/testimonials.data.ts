@@ -1,9 +1,9 @@
-// Testimonios REALES de clientes de Kova. Este arreglo arranca vacío a
-// propósito: specs/marketing/landing_metrics.md prohíbe publicar claims no
-// verificables y las reglas del frontend prohíben datos inventados en
-// producción. TestimonialsSection omite #clientes — también en el HTML
-// prerenderizado — mientras esto esté vacío; se enciende sola al agregar el
-// primer testimonio.
+// Testimonios REALES de clientes de Kova. Solo se agregan citas verificables:
+// specs/marketing/landing_metrics.md prohíbe publicar claims no verificables y
+// las reglas del frontend prohíben datos inventados en producción.
+// TestimonialsSection omite #clientes — también en el HTML prerenderizado — si
+// este arreglo queda vacío. El negocio ficticio del demo (demo/demoBusiness.ts)
+// nunca debe llamarse como un negocio que firma aquí.
 //
 // Para publicar uno se necesita: cita textual real, nombre, negocio y ciudad,
 // con permiso explícito del cliente. Si la cita incluye una cifra (pesos,

@@ -121,7 +121,9 @@ def open_shift(
 
     existing_open = repo.get_open_shift(db, tenant_id=tenant_id)
     if existing_open:
-        raise bad_request("A shift is already open for this tenant")
+        raise bad_request(
+            "Ya hay un turno abierto. Continúa con ese turno o ciérralo antes de abrir uno nuevo."
+        )
 
     opening_cash = (
         money_calc.money(body.opening_cash_amount)
@@ -142,7 +144,9 @@ def open_shift(
         )
     except IntegrityError as exc:
         db.rollback()
-        raise conflict("A shift is already open for this tenant") from exc
+        raise conflict(
+            "Ya hay un turno abierto. Continúa con ese turno o ciérralo antes de abrir uno nuevo."
+        ) from exc
 
     if opening_cash is not None:
         repo.create_cash_movement(
@@ -187,7 +191,7 @@ def get_open_shift(db: Session, *, tenant_id: UUID) -> dict[str, Any] | None:
 def get_shift(db: Session, *, tenant_id: UUID, shift_id: UUID) -> dict[str, Any]:
     shift = repo.get_shift(db, tenant_id=tenant_id, shift_id=shift_id)
     if not shift:
-        raise not_found("Shift not found")
+        raise not_found("No encontramos este turno. Actualiza la página.")
     return _shift_body(db, shift=shift)
 
 
@@ -217,10 +221,10 @@ def close_shift(
 
     shift = repo.get_shift_for_update(db, tenant_id=tenant_id, shift_id=shift_id)
     if not shift:
-        raise not_found("Shift not found")
+        raise not_found("No encontramos este turno. Actualiza la página.")
 
     if shift.status == "closed":
-        raise bad_request("Shift is already closed")
+        raise bad_request("Este turno ya está cerrado. Abre un turno nuevo para seguir cobrando.")
 
     actual_cash = money_calc.money(body.actual_cash_amount)
     expected_cash = calculator.calculate_expected_cash(
@@ -279,10 +283,13 @@ def record_cash_movement(
 
     shift = repo.get_shift_for_update(db, tenant_id=tenant_id, shift_id=shift_id)
     if not shift:
-        raise not_found("Shift not found")
+        raise not_found("No encontramos este turno. Actualiza la página.")
 
     if shift.status == "closed":
-        raise bad_request("Cannot record cash movements for a closed shift")
+        raise bad_request(
+            "No puedes registrar entradas o salidas de efectivo en un turno cerrado. Abre un "
+            "turno nuevo."
+        )
 
     amount = money_calc.money(body.amount)
     movement = repo.create_cash_movement(

@@ -13,7 +13,7 @@ def test_large_response_is_gzipped_when_negotiated(client: TestClient) -> None:
     assert response.status_code == 200
     assert response.headers.get("content-encoding") == "gzip"
     # httpx transparently decompresses; the body must still be valid JSON.
-    assert response.json()["info"]["title"] == "POS API"
+    assert response.json()["info"]["title"] == "Kova API"
 
 
 def test_small_response_is_not_gzipped(client: TestClient) -> None:

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const auth = vi.hoisted(() => ({ refresh: vi.fn().mockResolvedValue(undefined), state: { status: "authenticated", tenantId: "tenant-a", tenantName: "Negocio de prueba", sessionMode: "online", user: { id: "user-a", role: "owner" } } }));
 vi.mock("@/auth/useAuth", () => ({ useAuth: () => auth }));
@@ -21,6 +21,28 @@ describe("tenant assistant review and privacy", () => {
         : [];
       return new Response(JSON.stringify(data), { status: 200 });
     }));
+  });
+  it("sends a business without the assistant enabled to the dashboard", async () => {
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => String(input).endsWith("/capabilities")
+      ? new Response(JSON.stringify({ enabled: false })) : original(input, init));
+    render(<MemoryRouter initialEntries={["/assistant"]}><Routes>
+      <Route path="/assistant" element={<AssistantView />} />
+      <Route path="/dashboard" element={<p>Panel del negocio</p>} />
+    </Routes></MemoryRouter>);
+    expect(await screen.findByText("Panel del negocio")).toBeVisible();
+    expect(screen.queryByText(/próximamente/)).toBeNull();
+  });
+  it("shows goal periods as long dates instead of ISO days", async () => {
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => String(input).endsWith("/goals")
+      ? new Response(JSON.stringify([{ id: "goal-a", kind: "goal", status: "ready", shared: false, can_edit: true, data: { title: "Meta de diciembre", metric: "net_sales", target: "5000", start_date: "2026-12-01", end_date: "2026-12-31" } }]))
+      : original(input, init));
+    mount();
+    await screen.findByRole("textbox", { name: "Tu pregunta" });
+    fireEvent.click(screen.getByRole("button", { name: "Memoria y objetivos" }));
+    expect(await screen.findByText("Del 1 de diciembre de 2026 al 31 de diciembre de 2026")).toBeVisible();
+    expect(screen.queryByText(/2026-12-01/)).toBeNull();
   });
   it("does not transmit a query or grant consent on opening", async () => {
     mount();

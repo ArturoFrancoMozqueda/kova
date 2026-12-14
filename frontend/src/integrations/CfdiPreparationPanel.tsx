@@ -206,8 +206,8 @@ export function CfdiPreparationPanel({
       <h2 className="font-semibold">Preparar factura de la venta</h2>
       <p className="text-sm">
         {environment === "test"
-          ? "Ambiente Test · Sin validez fiscal"
-          : "Ambiente Live · Emisión fiscal real"}
+          ? "Modo de prueba (sin validez fiscal)"
+          : "Facturación real"}
         . Los importes provienen de la venta original. Consulta con tu contador
         las claves SAT y el tratamiento de cada concepto.
       </p>
@@ -436,7 +436,7 @@ export function CfdiPreparationPanel({
             {!canEmit && (
               <p role="status">
                 Verifica la conexión, el emisor registrado en la solicitud y los
-                certificados del ambiente elegido antes de preparar la emisión.
+                certificados del modo elegido antes de preparar la emisión.
               </p>
             )}
             <Button type="submit" disabled={busy || !complete}>
@@ -451,8 +451,8 @@ export function CfdiPreparationPanel({
               <h3 className="font-semibold">
                 Revisa antes de emitir ·{" "}
                 {preview.environment === "test"
-                  ? "Test, sin validez fiscal"
-                  : "Live, emisión real"}
+                  ? "Modo de prueba (sin validez fiscal)"
+                  : "Facturación real"}
               </h3>
               {preview.recipient_snapshot && (
                 <p className="text-sm break-words">
@@ -504,7 +504,7 @@ export function CfdiPreparationPanel({
               >
                 {environment === "test"
                   ? "Emitir documento de prueba"
-                  : "Emitir CFDI Live"}
+                  : "Emitir factura real"}
               </Button>
             </div>
           )}
@@ -519,11 +519,11 @@ export function CfdiPreparationPanel({
         <DialogTitle>
           {environment === "test"
             ? "Confirmar documento de prueba"
-            : "Confirmar emisión fiscal Live"}
+            : "Confirmar factura real"}
         </DialogTitle>
         <p className="text-sm my-4">
           {environment === "test"
-            ? "Se enviará al proveedor en Test. Este documento no tendrá validez fiscal."
+            ? "Se enviará al proveedor en modo de prueba. Este documento no tendrá validez fiscal."
             : "Se enviará una factura al proveedor para timbrado fiscal. Revisa los datos: una factura emitida requiere una cancelación fiscal para corregirse."}
         </p>
         <p className="font-semibold mb-4">

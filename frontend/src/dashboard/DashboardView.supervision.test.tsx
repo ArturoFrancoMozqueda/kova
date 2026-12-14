@@ -23,7 +23,9 @@ const destinations = [
 ];
 function overview(control = makeControl()): DashboardOverview {
   const story = makeStory();
+  // `as_of` pins the business clock so the hourly line never depends on when the suite runs.
   return { story, hourly: [{ hour: 12, net_sales: "10000.00", order_count: 100 }], previous_summary: summaryFromStory(story), timezone: "America/Mexico_City",
+    as_of: "2026-07-07T18:30:00-06:00",
     active_catalog_count: 20, tracked_inventory_count: 10, low_stock_items: [], active_employee_count: 2,
     closed_shift_count: 4, billing: null, onboarding: { tenant_id: principalId, completed_count: 0, total_count: 0, steps: [] }, control_center: control };
 }
@@ -190,4 +192,45 @@ it("uses an empty state rather than a ranking when all hourly net sales are zero
   const hours = within(await screen.findByRole("region", { name: "Horas con más venta" }));
   expect(hours.getByText("Sin ventas registradas en este desglose.")).toBeVisible();
   expect(hours.queryByRole("list")).not.toBeInTheDocument();
+});
+
+it("compares a running day with yesterday up to the same hour and stops the line at the current hour", async () => {
+  const data = overview();
+  const full = { ...summaryFromStory(data.story!), start_date: "2026-07-06", end_date: "2026-07-06", net_sales: "20000.00", order_count: 200 };
+  data.as_of = "2026-07-07T09:30:00-06:00";
+  data.hourly = [{ hour: 8, net_sales: "600.00", order_count: 6 }, { hour: 9, net_sales: "400.00", order_count: 4 }];
+  data.previous_summary = full;
+  data.previous_comparable_summary = { ...full, net_sales: "800.00", order_count: 8 };
+  data.previous_hourly = [{ hour: 8, net_sales: "800.00", order_count: 8 }, { hour: 14, net_sales: "19200.00", order_count: 192 }];
+  vi.mocked(getDashboardOverview).mockResolvedValue(data);
+  const { container } = host();
+  expect(await screen.findByRole("img", { name: "Gráfica de ventas netas por hora, hoy hasta ahora contra ayer" })).toBeVisible();
+  // The headline note compares with yesterday until 09:30, never with all of yesterday.
+  expect(screen.getByText("$800.00 vs ayer a esta hora")).toBeVisible();
+  expect(screen.queryByText(/\$20,000\.00 vs ayer/)).not.toBeInTheDocument();
+  // Completed sales compare with the same cut: 100 against 8 is too large a
+  // jump for a percentage, so the chip states the absolute difference.
+  expect(within(screen.getByRole("region", { name: "Tu día" })).getByText("(+92)")).toBeVisible();
+  const legend = screen.getByRole("list", { name: "Leyenda de la gráfica" });
+  expect(within(legend).getByText("Hoy, hasta ahora")).toBeVisible();
+  expect(within(legend).getByText("Ayer")).toBeVisible();
+  // Hours that have not happened are neither drawn nor offered as $0.
+  const options = within(screen.getByLabelText("Consultar hora")).getAllByRole("option").map(option => option.textContent);
+  expect(options).toContain("09:00 · $400.00 · ayer $0.00");
+  expect(options).toContain("08:00 · $600.00 · ayer $800.00");
+  expect(options.some(option => option?.startsWith("10:00"))).toBe(false);
+  const current = container.querySelector("polyline[data-series=current]")!.getAttribute("points")!.split(" ");
+  expect(current).toHaveLength(10);
+  const previous = container.querySelector("polyline[data-series=previous]")!.getAttribute("points")!.split(" ");
+  expect(previous).toHaveLength(24);
+});
+
+it("keeps the full previous period when an older backend has no comparable cut", async () => {
+  const data = overview();
+  data.previous_summary = { ...summaryFromStory(data.story!), net_sales: "9000.00", order_count: 90 };
+  vi.mocked(getDashboardOverview).mockResolvedValue(data);
+  const { container } = host();
+  expect(await screen.findByText("$9,000.00 vs ayer")).toBeVisible();
+  expect(screen.queryByRole("list", { name: "Leyenda de la gráfica" })).not.toBeInTheDocument();
+  expect(container.querySelector("polyline[data-series=previous]")).toBeNull();
 });

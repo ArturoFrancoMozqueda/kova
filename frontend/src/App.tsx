@@ -21,7 +21,7 @@ const CustomersView = lazy(() => import("./customers/CustomersView").then(module
 const AutomationsView = lazy(() => import("./automations/AutomationsView"));
 const CrmView = lazy(() => import("./crm/CrmView"));
 const QuotesView = lazy(() => import("./quotes/QuotesView"));
-const ReconciliationView = lazy(() => import("./reconciliation/ReconciliationView"));
+const ReconciliationView = lazy(() => import("./reconciliation/ReconciliationUnavailable"));
 const ReplenishmentView = lazy(() => import("./replenishment/ReplenishmentView"));
 const StorefrontView = lazy(() => import("./storefront/StorefrontView"));
 const CatalogPublishView = lazy(() => import("./storefront/CatalogPublishView"));
@@ -115,8 +115,10 @@ export function AppRoutes() {
             <Route path="/reservar/:token" element={<PublicBookingView />} />
             <Route path="/lealtad" element={<LoyaltyCardView />} />
             <Route path="/seguimiento" element={<OrderTrackingView />} />
-            {/* Isolated marketing showcase for video export (noindex). */}
-            <Route path="/kova-showcase-video" element={<KovaShowcaseVideo />} />
+            {/* Marketing showcase for local video export only; never published. */}
+            {import.meta.env.DEV ? (
+              <Route path="/kova-showcase-video" element={<KovaShowcaseVideo />} />
+            ) : null}
             <Route path="/privacy" element={<LegalPage variant="privacy" />} />
             <Route path="/terms" element={<LegalPage variant="terms" />} />
             <Route path="/seguridad" element={<LegalPage variant="security" />} />

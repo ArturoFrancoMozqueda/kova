@@ -8,12 +8,14 @@ import { ViewLayout } from "@/components/ui/view-layout";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import { copy } from "@/i18n/messages";
 import { resolveUserFacingError } from "@/lib/apiError";
+import { SUPPORT_MAILTO } from "@/lib/support";
 import { getOrder, listOrders } from "@/orders/api";
 import { formatDateTime, formatMoney } from "@/orders/format";
 import type { Order, OrderListItem } from "@/orders/types";
 import {
   createInvoiceRequest,
   getReadiness,
+  hasFiscalConnection,
   listInvoiceRequests,
   saveIssuer,
   type FiscalIdentity,
@@ -88,6 +90,10 @@ export function IntegrationContents({
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Without a fiscal (CFDI) connection a request never becomes an invoice, so
+  // this page only keeps the business fiscal data and any earlier requests.
+  const [fiscalConnected, setFiscalConnected] = useState<boolean | null>(null);
+  useDocumentTitle(fiscalConnected ? copy.nav.integrations : copy.nav.fiscalData);
   // Keep the same key after a network failure so retry cannot create a second request.
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
   useEffect(() => {
@@ -101,17 +107,19 @@ export function IntegrationContents({
     Promise.all([
       getReadiness(),
       canManage ? listInvoiceRequests() : Promise.resolve([]),
-      canManage
-        ? listOrders({ status: "completed", limit: 100 })
-        : Promise.resolve({ items: [] }),
     ])
-      .then(async ([state, items, orders]) => {
+      .then(async ([state, items]) => {
+        const connected = hasFiscalConnection(state.cfdi_status);
+        const orders = canManage && connected
+          ? await listOrders({ status: "completed", limit: 100 })
+          : { items: [] };
         if (active) {
+          setFiscalConnected(connected);
           const readinessLabels = {
             not_connected: "Sin conectar",
-            test_connected: "Conectada en pruebas",
-            live_not_ready: "Live requiere revisión",
-            live_ready: "Conectada en Live",
+            test_connected: "Modo de prueba (sin validez fiscal)",
+            live_not_ready: "Facturación real por revisar",
+            live_ready: "Facturación real activa",
           };
           setConnectionLabel(
             readinessLabels[state.cfdi_status] ?? "Sin conectar",
@@ -121,7 +129,11 @@ export function IntegrationContents({
           setRequests(items);
           setSales(orders.items);
           setLinkedSale(null);
-          if (canManage && initialOrderId) {
+          if (canManage && initialOrderId && !connected) {
+            setMessage(
+              "Para facturar esta venta primero hay que activar la facturación de tu negocio. Mientras tanto, guarda aquí tus datos fiscales.",
+            );
+          } else if (canManage && initialOrderId) {
             setRequestKey(crypto.randomUUID());
             if (items.some((request) => request.order_id === initialOrderId)) {
               setOrderId("");
@@ -180,10 +192,25 @@ export function IntegrationContents({
   return (
     <ViewLayout width="focused" className="space-y-6">
       <ViewHeader
-        title={copy.nav.integrations}
-        meta="Prepara los datos de tu negocio y registra solicitudes de factura."
+        title={fiscalConnected ? copy.nav.integrations : copy.nav.fiscalData}
+        meta={fiscalConnected
+          ? "Prepara los datos de tu negocio y registra solicitudes de factura."
+          : "Guarda los datos fiscales de tu negocio."}
       />
-      <section className="rounded-kova-lg border-[0.5px] border-kova-border bg-white p-5 shadow-kova-card">
+      {!loading && fiscalConnected === false && (
+        <section className="rounded-kova-lg border-[0.5px] border-kova-border bg-white p-5 shadow-kova-card">
+          <h2 className="font-semibold">La facturación aún no está activa en tu negocio</h2>
+          <p className="mt-2 text-sm">
+            Kova todavía no emite facturas (CFDI) para tu negocio. Guarda aquí
+            tus datos fiscales para tenerlos listos.
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Si necesitas facturar tus ventas desde Kova,{" "}
+            <a href={SUPPORT_MAILTO} className="font-medium text-kova-blue underline underline-offset-4">escríbenos a soporte</a>.
+          </p>
+        </section>
+      )}
+      {fiscalConnected && <section className="rounded-kova-lg border-[0.5px] border-kova-border bg-white p-5 shadow-kova-card">
           <h2 className="font-semibold">Datos y solicitudes fiscales</h2>
           <p className="mt-2 text-sm">
             Conserva los datos fiscales de tu negocio y registra qué ventas
@@ -194,7 +221,7 @@ export function IntegrationContents({
             Registrar una solicitud no significa que la factura esté emitida.
           </p>
           {connectionLabel !== "Sin conectar" && <h3 className="mt-3 text-sm font-semibold">Facturación CFDI · {connectionLabel}</h3>}
-      </section>
+      </section>}
       {error && (
         <p
           role="alert"
@@ -268,7 +295,7 @@ export function IntegrationContents({
               onConnectionLabel={updateConnectionLabel}
             />
           )}
-          {canManage && (
+          {canManage && fiscalConnected && (
             <section className="rounded-kova-lg border-[0.5px] border-kova-border bg-white p-5 shadow-kova-card">
               <h2 className="mb-3 font-semibold">
                 Registrar solicitud de factura
@@ -377,7 +404,7 @@ export function IntegrationContents({
               </form>
             </section>
           )}
-          {canManage && (
+          {canManage && (fiscalConnected || requests.length > 0) && (
             <section className="rounded-kova-lg border-[0.5px] border-kova-border bg-white p-5 shadow-kova-card">
               <h2 className="mb-3 font-semibold">Solicitudes recientes</h2>
               {requests.length === 0 ? (
@@ -414,7 +441,6 @@ export function IntegrationContents({
 }
 
 export function IntegrationsPage() {
-  useDocumentTitle(copy.nav.integrations);
   const [searchParams] = useSearchParams();
   const linkedOrder = searchParams.get("order_id") ?? "";
   const initialOrderId =
@@ -425,10 +451,12 @@ export function IntegrationsPage() {
       : "";
   const { state } = useAuthContext();
   const user = state.status === "authenticated" ? state.user : null;
-  if (user?.role !== "owner" && user?.role !== "manager")
+  const allowed = user?.role === "owner" || user?.role === "manager";
+  useDocumentTitle(allowed ? false : copy.nav.fiscalData);
+  if (!allowed)
     return (
       <ViewPermissionDenied
-        title={copy.nav.integrations}
+        title={copy.nav.fiscalData}
         description="No tienes permiso para consultar esta sección."
       />
     );

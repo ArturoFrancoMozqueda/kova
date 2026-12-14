@@ -52,7 +52,9 @@ def program(client):
         },
     )
     assert initial.status_code == 201, initial.text
-    assert process(client) == 1
+    # Points are credited in the sale transaction; processing has nothing left to add.
+    assert account(client, customer)["balance"] == 10
+    assert process(client) == 0
     configured = reward(client)
     assert configured.status_code == 200, configured.text
     return tenant, customer, product, configured.json()
@@ -125,7 +127,8 @@ def test_checkout_atomically_discounts_real_money_stock_fiscal_and_points_with_r
         "points_cost": 5,
         "discount_amount": "10.00",
     }
-    assert account(client, customer)["balance"] == 5
+    # 10 - reward cost 5 + points earned at checkout on the paid 46.40, never gross 50.
+    assert account(client, customer)["balance"] == 9
     assert db.query(LoyaltyRewardRedemption).filter_by(tenant_id=tenant).count() == 1
     stock = db.query(InventoryMovement).filter_by(tenant_id=tenant, product_id=UUID(product["id"]))
     assert sum(row.quantity_delta for row in stock) == 14
@@ -140,8 +143,8 @@ def test_checkout_atomically_discounts_real_money_stock_fiscal_and_points_with_r
         {"id": UUID(result["id"])},
     ).scalar()
     assert snapshot == Decimal("46.40")
-    assert process(client) == 1
-    assert account(client, customer)["balance"] == 9  # Earn only on paid 46.40, never gross 50.
+    assert process(client) == 0
+    assert account(client, customer)["balance"] == 9
     assert reward(client, version=1, discount="15").status_code == 200
     assert (
         checkout(client, body, headers).json() == result
@@ -192,7 +195,7 @@ def test_rejected_reward_checkout_leaves_no_financial_or_points_effect(client, d
 def test_full_refund_returns_reward_cost_once_partial_keeps_cost_and_refunds_only_paid(client, db):
     tenant, customer, product, benefit = program(client)
     result = checkout(client, checkout_body(customer, product, benefit)).json()
-    assert process(client) == 1
+    assert process(client) == 0
     assert account(client, customer)["balance"] == 9
     item = result["items"][0]["id"]
     refund_body = {
@@ -203,11 +206,12 @@ def test_full_refund_returns_reward_cost_once_partial_keeps_cost_and_refunds_onl
     first = client.post(f"/api/v1/orders/{result['id']}/refunds", headers=key(), json=refund_body)
     assert first.status_code == 201, first.text
     assert first.json()["refunded_amount"] == "20.00"
-    assert account(client, customer)["balance"] == 9
-    assert account(client, customer)["adjustments_pending"] is True
+    # The earned reversal is applied with the refund itself.
+    assert account(client, customer)["balance"] == 7
+    assert account(client, customer)["adjustments_pending"] is False
     assert checkout(client, checkout_body(customer, product, benefit)).status_code == 409
     db.rollback()
-    assert process(client) == 1
+    assert process(client) == 0
     assert account(client, customer)["balance"] == 7
     headers = key()
     second = client.post(
@@ -215,11 +219,9 @@ def test_full_refund_returns_reward_cost_once_partial_keeps_cost_and_refunds_onl
     )
     assert second.status_code == 201, second.text
     assert second.json()["refunded_amount"] == "20.00"
-    assert (
-        account(client, customer)["balance"] == 12
-    )  # 7 + returned cost5, pending earned reversal2.
-    assert process(client) == 1
+    # 7 + returned cost 5 - earned reversal 2, both in the refund transaction.
     assert account(client, customer)["balance"] == 10
+    assert process(client) == 0
     assert (
         client.post(
             f"/api/v1/orders/{result['id']}/refunds", headers=headers, json=refund_body
@@ -242,16 +244,16 @@ def test_full_refund_returns_reward_cost_once_partial_keeps_cost_and_refunds_onl
 def test_void_returns_reward_cost_once_without_suppressing_earned_reversal(client, db):
     tenant, customer, product, benefit = program(client)
     result = checkout(client, checkout_body(customer, product, benefit)).json()
-    assert process(client) == 1
+    assert process(client) == 0
     headers = key()
     first = client.post(
         f"/api/v1/orders/{result['id']}/void", headers=headers, json={"reason": "operator_error"}
     )
     assert first.status_code == 201, first.text
-    assert account(client, customer)["balance"] == 14
-    assert account(client, customer)["adjustments_pending"] is True
-    assert process(client) == 1
+    # 9 + returned cost 5 - remaining earned 4, both in the void transaction.
     assert account(client, customer)["balance"] == 10
+    assert account(client, customer)["adjustments_pending"] is False
+    assert process(client) == 0
     assert (
         client.post(
             f"/api/v1/orders/{result['id']}/void",
@@ -307,7 +309,7 @@ def test_reward_tables_are_rls_private_append_only_and_scope_safe(client, db, ko
     bind_branch(db, tenant_id=tenant)
     db.execute(text("SET LOCAL ROLE kova_app"))
     try:
-        assert rewards.offer(db, tenant, customer).balance == 5
+        assert rewards.offer(db, tenant, customer).balance == 9  # 10 - 5 + 4 earned on 40.
         assert db.query(LoyaltyRewardRedemption).filter_by(tenant_id=tenant).count() == 1
         with pytest.raises(DBAPIError) as boundary, db.begin_nested():
             db.execute(
@@ -379,7 +381,7 @@ def test_fully_discounted_reward_never_earns_gross_points_and_full_return_restor
     assert result.status_code == 201, result.text
     sale = result.json()
     assert sale["total_amount"] == "0.00"
-    assert process(client) == 1
+    assert process(client) == 0  # The zero-point accrual was recorded at checkout.
     assert account(client, customer)["balance"] == 5
     response = client.post(
         f"/api/v1/orders/{sale['id']}/refunds",
@@ -569,7 +571,8 @@ def test_runtime_concurrent_reward_checkout_replays_or_rejects_without_overspend
     with Session(kova_app_engine) as db:
         set_tenant_context(db, tenant)
         bind_branch(db, tenant_id=tenant)
-        assert service._balance(db, tenant, customer) == 2
+        # 10 - 8 + 1 point earned by the committed $15 checkout.
+        assert service._balance(db, tenant, customer) == 3
         assert db.query(LoyaltyRewardRedemption).count() == 1
         assert db.query(Order).count() == 2
 
@@ -630,5 +633,7 @@ def test_runtime_manual_and_pos_redemptions_share_one_serialized_balance(
     with Session(kova_app_engine) as db:
         set_tenant_context(db, tenant)
         bind_branch(db, tenant_id=tenant)
-        assert service._balance(db, tenant, customer) == 2
+        # 10 - 8; a winning $15 POS checkout also earns 1 point at sale time.
+        earned = 1 if db.query(Order).count() == 2 else 0
+        assert service._balance(db, tenant, customer) == 2 + earned
         assert db.query(LoyaltyEntry).filter_by(kind="redemption").count() == 1

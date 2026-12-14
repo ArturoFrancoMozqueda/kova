@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Product } from "@/catalog/types";
@@ -320,4 +320,16 @@ it("no muestra diagnósticos de la respuesta al guardar y conserva el borrador p
   expect(screen.getByRole("alert")).not.toHaveTextContent(/UPDATE|tenant_id/);
   expect(screen.getByRole("button", { name: "Eliminar artículo" })).toBeVisible();
   expect(api.navigate).not.toHaveBeenCalled();
+});
+
+it("muestra la foto de cada producto como en Caja y un monograma de categoría si no tiene", async () => {
+  api.listProducts.mockResolvedValue([
+    { ...product, image_url: "/api/v1/catalog/products/product-1/image?v=1", category_id: "pan" },
+    { ...product, id: "product-2", name: "Bolillo", image_url: null, category_id: "pan" },
+  ]);
+  render(<MemoryRouter><CustomerOrderFormView /></MemoryRouter>);
+  const concha = await screen.findByRole("button", { name: "Agregar Concha" });
+  expect(concha.querySelector("img")).not.toBeNull();
+  expect(within(concha).queryByTestId("product-monogram")).toBeNull();
+  expect(within(screen.getByRole("button", { name: "Agregar Bolillo" })).getByTestId("product-monogram")).toHaveTextContent("BO");
 });

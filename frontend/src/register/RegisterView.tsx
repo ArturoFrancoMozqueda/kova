@@ -399,6 +399,10 @@ function RegularRegisterView() {
   const cashValidationTrackedRef = useRef(false);
   const paymentSectionRef = useRef<HTMLDivElement | null>(null);
   const successPrimaryRef = useRef<HTMLButtonElement | null>(null);
+  const desktopSuccessPrimaryRef = useRef<HTMLButtonElement | null>(null);
+  // Change handed back for the sale on screen. Kept from checkout so the
+  // desktop confirmation shows it before (or without) the official receipt.
+  const [completedSaleChange, setCompletedSaleChange] = useState<string | null>(null);
   const successOverlayRef = useRef<HTMLDivElement | null>(null);
 
   const [modifierTarget, setModifierTarget] = useState<Product | null>(null);
@@ -541,6 +545,7 @@ function RegularRegisterView() {
     resetSplitBill();
     setCompletedOrder(null);
     setPendingReceipt(null);
+    setCompletedSaleChange(null);
     setOfflineSaleAnnouncement("");
     activeSaleClientUuidRef.current = null;
     submittingRef.current = false;
@@ -661,7 +666,10 @@ function RegularRegisterView() {
     // Remember where focus was so it returns there when the overlay closes
     // (same guard as the Dialog primitive uses).
     const previouslyFocused = document.activeElement as HTMLElement | null;
+    // Desktop swaps the cart for the confirmation, so the focused Cobrar
+    // button is gone: land keyboard users on "Nueva venta" in both layouts.
     if (isCartSheetModal) successPrimaryRef.current?.focus();
+    else desktopSuccessPrimaryRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         resetSale();
@@ -1485,6 +1493,7 @@ function RegularRegisterView() {
     cartGenerationRef.current += 1;
     setCompletedOrder(null);
     setPendingReceipt({ clientUuid: queueItem.client_uuid, snapshot: receiptSnapshot });
+    setCompletedSaleChange(receiptSnapshot.total_change);
     adjustKnownStockForCart(submittedCart, -1);
 
     setCart({});
@@ -1593,6 +1602,711 @@ function RegularRegisterView() {
       </ViewLayout>
     );
   }
+
+
+  // ── Checkout pieces ──
+  // Phones and tablets keep the bottom sheet: everything scrolls together and
+  // only the total sticks. Desktop (same 1280 px breakpoint as the sheet) splits
+  // the sidebar: cart lines and sale options scroll, while payment method, cash
+  // received, total and Cobrar stay in a fixed footer. Each piece renders in
+  // exactly one place, so ids, refs and focus never duplicate.
+  const desktopCheckout = !isCartSheetModal;
+  const lineAmount = (item: CartItem) => formatMoney(centsToMoney(moneyToCents(item.effectiveUnitPrice) * item.quantity));
+  const cartLines = cartRows.map(({ key: cartKey, item, state }) => (
+    // The grid wrapper is what collapses on removal; the inner row keeps its
+    // own look untouched.
+    <div key={cartKey} className="kv-row-collapse" data-state={state}>
+      {desktopCheckout ? (
+        // One line per product (~56 px): thumbnail, name, stepper, amount. At
+        // one unit the minus becomes "Quitar", which keeps the undo toast.
+        <div data-testid="cart-line" className="flex items-center gap-2 border-b border-kova-border/70 py-1.5 animate-fade-in">
+          <div className="shrink-0" data-testid="cart-line-thumbnail">
+            <ProductThumbnail product={item.product} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium leading-snug [overflow-wrap:anywhere]">{item.product.name}</p>
+            <p className="text-xs leading-snug text-muted-foreground [overflow-wrap:anywhere]">
+              {item.selectedModifiers.map((m) => (
+                <span key={m.optionId} className="mr-1.5">
+                  → {m.optionName}
+                  {parseFloat(m.priceDelta) > 0 && ` (+${formatMoney(m.priceDelta)})`}
+                </span>
+              ))}
+              <span>{copy.register.unitPrice(formatMoney(item.effectiveUnitPrice))}</span>
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center">
+            {item.quantity <= 1 ? (
+              <button
+                type="button"
+                onClick={() => removeItem(cartKey)}
+                aria-label={copy.register.removeItem(item.product.name)}
+                className="flex h-11 w-11 items-center justify-center rounded-md border border-kova-border text-destructive/80 hover:bg-destructive/10 hover:text-destructive-strong active:scale-95 transition-[background-color,color,transform] duration-press ease-standard"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => updateQuantity(cartKey, item.quantity - 1)}
+                aria-label={copy.register.decreaseQuantity}
+                className="flex h-11 w-11 items-center justify-center rounded-md border border-kova-border hover:bg-kova-mist active:scale-95 transition-[background-color,transform] duration-press ease-standard"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+            )}
+            <span key={item.quantity} className="kv-count-pop w-7 text-center text-sm font-semibold tabular-nums">
+              {item.quantity}
+            </span>
+            <button
+              type="button"
+              onClick={() => updateQuantity(cartKey, item.quantity + 1)}
+              aria-label={copy.register.increaseQuantity}
+              className="flex h-11 w-11 items-center justify-center rounded-md border border-kova-border hover:bg-kova-mist active:scale-95 transition-[background-color,transform] duration-press ease-standard"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+          </div>
+          <p className="min-w-[4.5rem] shrink-0 whitespace-nowrap text-right text-sm font-bold tabular-nums">
+            {lineAmount(item)}
+          </p>
+        </div>
+      ) : (
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-lg border bg-background p-3 animate-fade-in xl:rounded-none xl:border-x-0 xl:border-t-0 xl:bg-white xl:px-0">
+                          <div className="flex min-w-0 items-start gap-3">
+                            <div className="hidden shrink-0 min-[360px]:block" data-testid="cart-line-thumbnail">
+                              <ProductThumbnail product={item.product} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="break-words font-medium text-sm">{item.product.name}</p>
+                              {item.selectedModifiers.map((m) => (
+                                <p key={m.optionId} className="mt-0.5 break-words text-xs text-muted-foreground">
+                                  → {m.optionName}
+                                  {parseFloat(m.priceDelta) > 0 && ` (+${formatMoney(m.priceDelta)})`}
+                                </p>
+                              ))}
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {copy.register.unitPrice(formatMoney(item.effectiveUnitPrice))}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="col-start-1 row-start-2 flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(cartKey, item.quantity - 1)}
+                              aria-label={copy.register.decreaseQuantity}
+                              className="flex h-11 w-11 items-center justify-center rounded-md border border-kova-border hover:bg-kova-mist active:scale-95 transition-[background-color,transform] duration-press ease-standard"
+                            >
+                              <Minus className="h-4 w-4" />
+                            </button>
+                            {/* key restarts kv-count-pop, so the changed line is
+                                the locus of the feedback on desktop. */}
+                            <span
+                              key={item.quantity}
+                              className="kv-count-pop w-8 text-center text-sm font-semibold tabular-nums"
+                            >
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateQuantity(cartKey, item.quantity + 1)}
+                              aria-label={copy.register.increaseQuantity}
+                              className="flex h-11 w-11 items-center justify-center rounded-md border border-kova-border hover:bg-kova-mist active:scale-95 transition-[background-color,transform] duration-press ease-standard"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          </div>
+                          <div className="col-start-2 row-span-2 row-start-1 flex flex-col items-end gap-1">
+                            <p className="whitespace-nowrap text-sm font-bold tabular-nums">
+                              {formatMoney(centsToMoney(moneyToCents(item.effectiveUnitPrice) * item.quantity))}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => removeItem(cartKey)}
+                              aria-label={copy.register.removeItem(item.product.name)}
+                              className="flex h-11 w-11 items-center justify-center rounded-kova-md text-destructive/70 hover:bg-destructive/10 hover:text-destructive-strong transition-colors"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+      )}
+    </div>
+  ));
+  const cartEmpty = (
+    <div className={cn("flex flex-col items-center text-center", desktopCheckout ? "px-4 py-8" : "py-10")}>
+      <ShoppingCart className="h-10 w-10 text-muted-foreground/30 mb-2" />
+      {desktopCheckout ? <>
+        <p className="text-sm font-medium text-foreground">{copy.register.paymentEmptyTitle}</p>
+        <p className="mt-1 max-w-[18rem] text-xs text-muted-foreground">{copy.register.paymentEmptyBody}</p>
+      </> : <p className="text-sm text-muted-foreground">{copy.register.cartPlaceholder}</p>}
+    </div>
+  );
+  const lotPickers = (
+    <>
+              {[...new Map(cartItems.filter(item => item.product.track_lots).map(item => [item.product.id, item.product])).values()].map(product => {
+                const quantity = quantityInCart(product.id);
+                const rows = lotCache && lotCache.tenant_id === tenantId && lotCache.branch_id === lotBranchId ? availableLots(lotCache).filter(lot => lot.product_id === product.id) : [];
+                return <div key={product.id} className="mt-3"><p className="text-sm font-semibold">{product.name} · lotes</p>
+                  {lotError && <p role="alert" className="text-sm text-destructive">{lotError}</p>}
+                  {!lotCache && <p className="text-sm">Conéctate para cargar los lotes de esta sucursal.</p>}
+                  {lotCache && <p className="text-xs text-muted-foreground">Existencias guardadas: {new Date(lotCache.snapshot.captured_at).toLocaleString("es-MX")}.</p>}
+                  <LotPicker rows={rows} quantity={quantity} value={lotSelections[product.id] ?? proposeLots(rows, quantity)} onChange={parts => setLotSelections(previous => ({ ...previous, [product.id]: parts }))} />
+                  <Button type="button" variant="outline" onClick={() => setLotRefresh(value => value + 1)}>Actualizar lotes</Button>
+                </div>;
+              })}
+    </>
+  );
+  const saleOptions = (
+    <>
+                {canCreateOrders && canViewCustomers && <MemberLookup identity={rewardIdentity} online={online && state.status === "authenticated" && state.sessionMode !== "offline"}
+                  disabled={submitting || !rewardCheckout.ready || Boolean(rewardCheckout.pending) || rewardCheckout.busy} onSelect={selectCustomer} />}
+                {customerId && selectedCustomerName && <SaleCustomerSummary name={selectedCustomerName} disabled={submitting || Boolean(rewardCheckout.pending) || rewardCheckout.busy}
+                  onChange={focusCustomerSearch} onClear={() => selectCustomer(null)} />}
+                <details ref={customerDetailsRef} className="rounded-lg border p-3">
+                  <summary className="cursor-pointer text-sm font-medium">{copy.register.saleOptions}</summary>
+                  <div className="mt-3 space-y-3">
+                    <Label htmlFor="sale-customer-query">{copy.register.customerSearch}</Label>
+                    <Input ref={customerSearchRef} id="sale-customer-query" value={customerQuery} onChange={(event) => setCustomerQuery(event.target.value)} placeholder={copy.register.customerSearchPlaceholder} />
+                    <Label htmlFor="sale-customer">{copy.register.saleCustomer}</Label>
+                    <Select id="sale-customer" value={customerId} onChange={(event) => selectCustomer(customers.find(customer => customer.id === event.target.value) ?? (event.target.value === customerId && selectedCustomerName ? { id: customerId, name: selectedCustomerName } : null))}>
+                      <option value="">{copy.register.walkInCustomer}</option>
+                      {customerId && !customers.some((customer) => customer.id === customerId) && <option value={customerId}>{selectedCustomerName || "Cliente seleccionado"}</option>}
+                      {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+                    </Select>
+                    {canAdjustPricing && <>
+                      <Label htmlFor="sale-discount">{copy.register.saleDiscount}</Label>
+                      <Input id="sale-discount" inputMode="decimal" value={discount} disabled={Boolean(selectedReward) || Boolean(activeCoupon)} onChange={(event) => setDiscount(event.target.value)} />
+                      <Label htmlFor="sale-tax">{copy.register.saleTax}</Label>
+                      <Input id="sale-tax" inputMode="decimal" value={taxRate} onChange={(event) => setTaxRate(event.target.value)} />
+                      <p className="text-xs text-muted-foreground">{copy.register.saleTaxHint}</p>
+                    </>}
+                    {!pricing.valid && <p role="alert" className="text-sm text-destructive">{copy.register.salePricingInvalid}</p>}
+                  </div>
+                </details>
+                  {customerId && cartItems.length > 0 && <RewardPicker key={rewardIdentityKey} identity={rewardIdentity} customerId={customerId} subtotal={pricing.subtotal} online={online} manualDiscount={moneyToCents(discount) > 0} selected={Boolean(selectedReward)} onSelect={offer => setRewardChoice(offer ? { scope: rewardIdentityKey, offer } : null)} />}
+                  {canUseCoupons && cartItems.length > 0 && !selectedReward && (
+                    <div className="space-y-2 rounded-kova-md border px-3 py-2.5 text-sm">
+                      {activeCoupon ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span><span className="font-medium">Cupón {activeCoupon.code}</span> · −{formatMoney(activeCoupon.discount)}</span>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => { setCouponOffer(null); setCouponMessage(""); }}>Quitar</Button>
+                        </div>
+                      ) : (
+                        <div className="flex items-end gap-2">
+                          <div className="min-w-0 flex-1">
+                            <Label htmlFor="sale-coupon" className="text-xs">Cupón</Label>
+                            {/* Not a nested form: inside the sale form, Enter or a submit would charge the sale. */}
+                            <Input id="sale-coupon" value={couponCode} maxLength={40} autoComplete="off" placeholder="Código" disabled={!online} onChange={(event) => setCouponCode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyCoupon(); } }} />
+                          </div>
+                          <Button type="button" variant="outline" disabled={!online || couponBusy || !couponCode.trim()} onClick={applyCoupon}>Aplicar</Button>
+                        </div>
+                      )}
+                      {couponOffer && !activeCoupon ? <p className="text-xs text-muted-foreground">El carrito cambió: vuelve a aplicar el cupón.</p> : null}
+                      {!online ? <p className="text-xs text-muted-foreground">Los cupones se validan con conexión.</p> : null}
+                      {couponMessage ? <p role="alert" className="text-xs text-destructive">{couponMessage}</p> : null}
+                    </div>
+                  )}
+    </>
+  );
+  const pricingBreakdown = (
+    <>
+                {(pricing.discount > 0 || pricing.tax > 0) && <div className="text-sm space-y-1">
+                  <div className="flex justify-between"><span>Subtotal</span><span>{formatMoney(centsToMoney(pricing.subtotal))}</span></div>
+                  <div className="flex justify-between"><span>Descuento</span><span>−{formatMoney(centsToMoney(pricing.discount))}</span></div>
+                  <div className="flex justify-between"><span>Impuesto adicional ({taxRate}%)</span><span>{formatMoney(centsToMoney(pricing.tax))}</span></div>
+                </div>}
+    </>
+  );
+  const permissionNotice = (
+    <>
+                {!canCreateOrders && (
+                  <div className="flex items-center gap-2 rounded-lg bg-warning/20 border border-warning/30 px-3 py-2 text-sm text-warning-foreground">
+                    <AlertCircle className="h-4 w-4 shrink-0" />
+                    {copy.register.permissionHidden}
+                  </div>
+                )}
+    </>
+  );
+  const splitBillPanel = (
+                  <SplitBillPanel
+                    idPrefix="register-split"
+                    lines={cartItems.map((item) => ({
+                      key: cartLineKey(item),
+                      name: item.product.name,
+                      detail: item.selectedModifiers.map((modifier) => modifier.optionName).join(" · ") || undefined,
+                      quantity: item.quantity,
+                    }))}
+                    owners={Object.fromEntries(billLines.map((line) => [line.key, unitsOf(line, splitAssignment, splitPeople)]))}
+                    people={splitPeople}
+                    totals={splitBill.totals}
+                    payments={splitBillPayments}
+                    cashAllowed={hasOpenShift === true}
+                    onPeopleChange={changeSplitPeople}
+                    onAssign={assignUnit}
+                    onPaymentChange={(person, patch) => setSplitBillPayments((current) => current.map((payment, index) => index === person ? { ...payment, ...patch } : payment))}
+                  />
+  );
+  const splitPaymentsPanel = (
+                  <div className="space-y-3">
+                    {splitPayments.map((payment, index) => (
+                      <div key={payment.id} className="rounded-lg border p-3 space-y-2 animate-fade-in">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-muted-foreground uppercase">
+                            {copy.register.paymentNumber(index + 1)}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={splitPayments.length === 1}
+                            onClick={() => removeSplitPayment(payment.id)}
+                            className="text-xs text-destructive hover:underline disabled:opacity-40"
+                          >
+                            {copy.register.removePayment}
+                          </button>
+                        </div>
+                        <Select
+                          aria-label={`Método de pago ${index + 1}`}
+                          value={payment.method}
+                          onChange={(event) =>
+                            updateSplitPayment(payment.id, {
+                              method: event.target.value as PaymentMethod,
+                              amountTendered: "",
+                              reference: "",
+                            })
+                          }
+                        >
+                          <option value="cash" disabled={hasOpenShift !== true}>
+                            {copy.register.cash}
+                          </option>
+                          <option value="bank_transfer">{copy.register.bankTransfer}</option>
+                          <option value="manual_card">{copy.register.manualCard}</option>
+                        </Select>
+                        <div className="space-y-1">
+                          <Label htmlFor={`amount-${payment.id}`}>{copy.register.amount}</Label>
+                          <Input
+                            id={`amount-${payment.id}`}
+                            min="0"
+                            step="0.01"
+                            type="number"
+                            inputMode="decimal"
+                            placeholder={copy.register.amount}
+                            value={payment.amount}
+                            onChange={(event) =>
+                              updateSplitPayment(payment.id, {
+                                amount: event.target.value.replace(/^-/, ""),
+                              })
+                            }
+                          />
+                        </div>
+                        {payment.method === "cash" ? (
+                          <div className="space-y-1">
+                            <Label htmlFor={`cashTendered-${payment.id}`}>{copy.register.amountTendered}</Label>
+                            <Input
+                              id={`cashTendered-${payment.id}`}
+                              min="0"
+                              step="0.01"
+                              type="number"
+                              inputMode="decimal"
+                              placeholder={copy.register.amountTendered}
+                              value={payment.amountTendered}
+                              onChange={(event) =>
+                                updateSplitPayment(payment.id, {
+                                  amountTendered: event.target.value.replace(/^-/, ""),
+                                })
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            <Label htmlFor={`reference-${payment.id}`}>{copy.register.paymentReference}</Label>
+                            <Input
+                              id={`reference-${payment.id}`}
+                              placeholder={copy.register.optionalReference}
+                              value={payment.reference}
+                              onChange={(event) =>
+                                updateSplitPayment(payment.id, { reference: event.target.value })
+                              }
+                            />
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    <Button type="button" variant="outline" size="sm" onClick={addSplitPayment} className="w-full">
+                      <Plus className="h-3.5 w-3.5" />
+                      {copy.register.addPayment}
+                    </Button>
+                    <div className="rounded-lg bg-muted/50 p-3 space-y-1">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">{copy.register.paymentTotal}</span>
+                        <span className="font-semibold tabular-nums">{formatMoney(centsToMoney(splitPaymentTotalCents))}</span>
+                      </div>
+                      {!splitTotalMatches && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">
+                            {splitRemainingCents > 0 ? copy.register.remaining : copy.register.splitOver}
+                          </span>
+                          <span className="font-semibold text-destructive tabular-nums">
+                            {formatMoney(centsToMoney(Math.abs(splitRemainingCents)))}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    {/* Live payment status — tells the cashier why they can or can't charge yet. */}
+                    {cartItems.length > 0 &&
+                      (!splitTotalMatches ? (
+                        <p className="flex items-center gap-1.5 text-xs text-destructive">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          {copy.register.splitTotalMismatch}
+                        </p>
+                      ) : !splitCashIsValid ? (
+                        <p className="flex items-center gap-1.5 text-xs text-destructive">
+                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                          {copy.register.splitCashShort}
+                        </p>
+                      ) : splitHasPayment ? (
+                        <p className="flex items-center gap-1.5 text-xs text-kova-growth-strong">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          {copy.register.splitBalanced}
+                        </p>
+                      ) : null)}
+                  </div>
+  );
+  const singlePayment = (
+                  <div className={desktopCheckout ? "space-y-2.5" : "space-y-3"}>
+                    {/* Payment method button group */}
+                    <div>
+                      <Label id="paymentMethodLabel" className={cn("block", desktopCheckout ? "mb-1.5 text-xs" : "mb-2")}>{copy.register.paymentMethod}</Label>
+                      <RegisterPaymentMethodSelector
+                        compact={desktopCheckout}
+                        label={copy.register.paymentMethod}
+                        labelledBy="paymentMethodLabel"
+                        value={paymentMethod}
+                        options={paymentMethodOptions.map(({ value, label, icon }) => ({
+                          value,
+                          label,
+                          icon,
+                          disabled: value === "cash" && hasOpenShift !== true,
+                          onDisabledSelect: () => toast(
+                            cashShiftMessage,
+                            cashShiftLoading ? "info" : "warning",
+                          ),
+                        }))}
+                        onChange={selectPaymentMethod}
+                        onKeyDown={(e) =>
+                          handleRadioGroupKeyDown(
+                            e,
+                            paymentMethodOptions.map(({ value }) => ({
+                              value,
+                              disabled: value === "cash" && hasOpenShift !== true,
+                            })),
+                            paymentMethod,
+                            selectPaymentMethod,
+                          )
+                        }
+                      />
+                    </div>
+
+                    {paymentMethod === "cash" && (
+                      <div className="space-y-2">
+                        <Label htmlFor="cashTendered">{copy.register.amountTendered}</Label>
+                        <Input
+                          ref={cashTenderedRef}
+                          id="cashTendered"
+                          min="0"
+                          step="0.01"
+                          type="number"
+                          inputMode="decimal"
+                          placeholder={copy.register.amountTendered}
+                          value={cashTendered}
+                          onChange={(event) => updateCashTenderedFromInteraction(event.target.value)}
+                          onBlur={() => {
+                            setCashTenderedTouched(true);
+                            if (cashPaymentNeedsAmount) reportCashValidationBlocked();
+                          }}
+                          aria-invalid={showCashValidationError || undefined}
+                          aria-errormessage={showCashValidationError ? "cashTendered-error" : undefined}
+                          aria-describedby={
+                            showCashValidationError
+                              ? "cashTendered-error"
+                              : hasCashTendered
+                                ? "cashTendered-status"
+                                : "cashTendered-help"
+                          }
+                        />
+                        {/* Quick cash: exact amount first, then round-ups above the
+                            total, so the cashier taps instead of typing. */}
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                          <button
+                            type="button"
+                            onClick={() => updateCashTenderedFromInteraction(totalAmount)}
+                            className="min-h-11 rounded-lg border bg-background px-2 py-1.5 text-sm font-medium hover:border-primary/40 hover:bg-muted/30 transition-colors"
+                          >
+                            {copy.register.exactCash}
+                          </button>
+                          {suggestCashBills(totalCents).map((bill) => (
+                            <button
+                              key={bill}
+                              type="button"
+                              onClick={() => updateCashTenderedFromInteraction(String(bill))}
+                              className="min-h-11 rounded-lg border bg-background px-2 py-1.5 text-sm font-medium tabular-nums hover:border-primary/40 hover:bg-muted/30 transition-colors"
+                            >
+                              {formatWholePesos(bill)}
+                            </button>
+                          ))}
+                        </div>
+                        {(() => {
+                          if (showCashValidationError) {
+                            const shortfallCents = totalCents - tenderedCents;
+                            return (
+                              <div className={cn("flex justify-between rounded-lg bg-destructive/10 border border-destructive/20 text-sm", desktopCheckout ? "px-3 py-2" : "p-3")}>
+                                <span className="text-destructive">{copy.register.cashShortfall}</span>
+                                <span className="font-bold text-destructive tabular-nums">{formatMoney(centsToMoney(shortfallCents))}</span>
+                              </div>
+                            );
+                          }
+                          if (!hasCashTendered) {
+                            return (
+                              <p
+                                id="cashTendered-help"
+                                className={cn("rounded-lg bg-muted/50 text-xs text-muted-foreground", desktopCheckout ? "px-3 py-2" : "p-3")}
+                              >
+                                {copy.register.cashTenderedHint}
+                              </p>
+                            );
+                          }
+                          return (
+                            <div id="cashTendered-status" className={cn("flex justify-between rounded-lg bg-muted/50 text-sm", desktopCheckout ? "px-3 py-2" : "p-3")}>
+                              <span className="text-muted-foreground">{copy.register.changeDue}</span>
+                              <span className="font-bold text-primary tabular-nums">{formatMoney(centsToMoney(changeDueCents))}</span>
+                            </div>
+                          );
+                        })()}
+                        {showCashValidationError && (
+                          <p id="cashTendered-error" role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
+                            <AlertCircle className="h-3.5 w-3.5" />
+                            {copy.register.cashTooLow}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {(paymentMethod === "bank_transfer" || paymentMethod === "manual_card") && (
+                      <div className="space-y-2">
+                        <Label htmlFor="reference">{copy.register.paymentReference}</Label>
+                        <Input
+                          id="reference"
+                          placeholder={copy.register.optionalReference}
+                          value={reference}
+                          onChange={(event) => setReference(event.target.value)}
+                        />
+                      </div>
+                    )}
+
+                  </div>
+  );
+  const splitToggles = (
+    <>
+                {cartItems.length > 0 && (
+                  <label
+                    className={cn(
+                      "flex min-h-11 cursor-pointer items-start gap-3 rounded-kova-md border px-3 py-2.5 text-sm transition-colors duration-quick ease-standard",
+                      splitPaymentsEnabled
+                        ? "border-primary/40 bg-primary/5"
+                        : "border-kova-border hover:border-primary/30",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={splitPaymentsEnabled}
+                      onChange={(event) => toggleSplitPayments(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary"
+                    />
+                    <SplitSquareHorizontal className="mt-0.5 h-4 w-4 shrink-0 text-kova-muted" aria-hidden="true" />
+                    <span className="space-y-0.5">
+                      <span className="block text-sm font-medium">{copy.register.splitPayment}</span>
+                      <span className="block text-xs text-muted-foreground">{copy.register.splitPaymentHint}</span>
+                    </span>
+                  </label>
+                )}
+                {cartItems.length > 0 && !selectedReward && (
+                  <label
+                    className={cn(
+                      "flex min-h-11 cursor-pointer items-start gap-3 rounded-kova-md border px-3 py-2.5 text-sm transition-colors duration-quick ease-standard",
+                      splitBillEnabled ? "border-primary/40 bg-primary/5" : "border-kova-border hover:border-primary/30",
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={splitBillEnabled}
+                      onChange={(event) => toggleSplitBill(event.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary"
+                    />
+                    <Users className="mt-0.5 h-4 w-4 shrink-0 text-kova-muted" aria-hidden="true" />
+                    <span className="space-y-0.5">
+                      <span className="block text-sm font-medium">Dividir cuenta</span>
+                      <span className="block text-xs text-muted-foreground">Cada quien paga lo que consumió; un solo ticket con la parte de cada persona.</span>
+                    </span>
+                  </label>
+                )}
+    </>
+  );
+  const cashBlockedNotice = (
+    <>
+                {cashBlocked && (
+                  <div
+                    role={cashShiftLoading ? "status" : undefined}
+                    className={cn(
+                      "flex items-start gap-2 rounded-lg border p-3 text-xs sm:text-sm",
+                      cashShiftLoading
+                        ? "border-border bg-muted/40 text-muted-foreground"
+                        : "border-destructive/30 bg-destructive/10 text-destructive-strong",
+                    )}
+                  >
+                    {cashShiftLoading
+                      ? <Skeleton className="mt-0.5 h-4 w-4 shrink-0" />
+                      : <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                    <span className="min-w-0 flex-1">
+                      {cashShiftMessage}
+                    </span>
+                    {!cashShiftLoading && renderOpenShiftAction()}
+                  </div>
+                )}
+    </>
+  );
+  const chargeAction = (
+    <>
+                <div className={cn("flex items-center justify-between gap-3", desktopCheckout ? "mb-2.5" : "mb-3 border-b pb-3 pt-1")}>
+                  <span className="text-sm font-medium text-muted-foreground">{copy.register.total}</span>
+                  <span className={cn("font-bold tabular-nums text-kova-ink", desktopCheckout ? "text-2xl" : "text-3xl")}>{formatMoney(totalAmount)}</span>
+                </div>
+                <Button
+                  type="submit"
+                  disabled={customerIntentBlocked || (!canSubmitSale && !cashPaymentNeedsAmount)}
+                  aria-disabled={!canSubmitSale}
+                  onClick={(event) => {
+                    if (canSubmitSale) return;
+                    event.preventDefault();
+                    revealCashValidationAfterAttempt();
+                  }}
+                  size="xl"
+                  className={cn(
+                    "w-full bg-kova-growth-strong text-white hover:bg-kova-growth-strong/90 transition-[background-color,transform,box-shadow]",
+                    !canSubmitSale && cashPaymentNeedsAmount && "cursor-not-allowed opacity-50",
+                  )}
+                  variant="default"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      {copy.register.salePending}
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-5 w-5" />
+                      {copy.register.completeSale}
+                      {/* The total is already announced in the summary; showing it
+                          here confirms the amount at the moment of charging. */}
+                      {totalCents > 0 && (
+                        <span aria-hidden="true" className="tabular-nums">{formatMoney(totalAmount)}</span>
+                      )}
+                    </>
+                  )}
+                </Button>
+    </>
+  );
+  const shortcutHints = (
+                <p className="mt-2.5 hidden items-center justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground xl:flex xl:flex-wrap">
+                  <ShortcutHint keys={[MOD_KEY_LABEL, "Enter"]} label={copy.register.shortcutCharge} />
+                  <ShortcutHint keys={["/"]} label={copy.register.shortcutSearch} />
+                  <ShortcutHint keys={["F2"]} label={copy.register.shortcutCash} />
+                </p>
+  );
+  const saleChangeAmount = completedSaleChange ?? receiptProps?.totalChange ?? null;
+  // Desktop confirmation: replaces the whole cart panel, anchored at its top,
+  // so the cashier sees the result where the cart was instead of an empty
+  // $0.00 cart with the card below the fold.
+  const desktopSaleSuccess = (
+    <section
+      aria-labelledby="sale-success-desktop-title"
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain animate-fade-in"
+    >
+      <div
+        className={cn(
+          "flex flex-col items-center gap-3 border-b px-5 pb-5 pt-6 text-center",
+          isPendingSync ? "border-warning/30 bg-warning/10" : "border-kova-growth/20 bg-kova-growth/5",
+        )}
+      >
+        <div
+          className={cn(
+            // Same two beats as the mobile overlay, so the moment reads the
+            // same on both.
+            "flex h-16 w-16 items-center justify-center rounded-full kv-success-badge",
+            isPendingSync ? "bg-warning/20 text-warning-foreground" : "bg-kova-growth/15 text-kova-growth",
+          )}
+        >
+          {isPendingSync ? <CloudOff className="h-9 w-9" strokeWidth={2.25} /> : <CheckCircle2 className="h-9 w-9" strokeWidth={2.25} />}
+        </div>
+        <div className="kv-success-headline space-y-1">
+          <h2
+            id="sale-success-desktop-title"
+            className={cn("text-lg font-semibold", isPendingSync ? "text-warning-foreground" : "text-kova-growth-strong")}
+          >
+            {isPendingSync ? copy.register.offlineSaleSavedTitle : copy.register.saleSuccessTitle}
+          </h2>
+          <p className="font-display text-4xl font-bold tabular-nums tracking-tight text-kova-ink">{formatMoney(displayedSaleTotal)}</p>
+          <p className="text-xs text-muted-foreground">
+            {isPendingSync
+              ? pendingReceipt?.syncFailed ? copy.register.saleRejected : copy.register.offlineSaleSavedSubtitle
+              : copy.register.saleSuccessSubtitle}
+          </p>
+        </div>
+        {saleChangeAmount !== null && moneyToCents(saleChangeAmount) > 0 && (
+          <div className="flex w-full items-center justify-between rounded-lg border border-kova-border bg-white px-4 py-2.5">
+            <span className="text-sm font-medium text-muted-foreground">{copy.register.changeDue}</span>
+            <span className="text-2xl font-bold tabular-nums text-primary">{formatMoney(saleChangeAmount)}</span>
+          </div>
+        )}
+        <div className="grid w-full gap-2">
+          <Button ref={desktopSuccessPrimaryRef} size="lg" className="w-full" onClick={resetSale}>
+            <RotateCcw className="h-4 w-4" />
+            {copy.register.newSale}
+          </Button>
+          <div className="flex flex-wrap justify-center gap-2">
+            {receiptProps && (
+              <Button variant="outline" size="sm" onClick={() => window.print()}>
+                <Printer className="h-3.5 w-3.5" />
+                {copy.register.printReceipt}
+              </Button>
+            )}
+            {completedOrder && (
+              <Link to={`/orders/${completedOrder.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                <ExternalLink className="h-3.5 w-3.5" />
+                {copy.register.openOrder}
+              </Link>
+            )}
+            {completedOrder && appointmentId && currentIntent?.customer && <Link to={`/appointments?appointmentId=${appointmentId}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>Volver a la cita y vincular venta</Link>}
+            {pendingReceipt?.syncFailed && (
+              <Link to="/sync-queue" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                {copy.register.viewQueue}
+              </Link>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            <ShortcutHint keys={["N"]} label={copy.register.shortcutNewSale} />
+          </p>
+        </div>
+      </div>
+      {/* On-screen preview. A separate print-only copy below stays independent
+          from viewport-specific success layouts. */}
+      {receiptProps && (
+        <div className="flex justify-center p-4">
+          <TicketPaper className="w-full max-w-xs">
+            <ReceiptTemplate {...receiptProps} />
+          </TicketPaper>
+        </div>
+      )}
+    </section>
+  );
 
   return (
     <ViewLayout width="wide" className="pb-40 xl:pb-10 animate-fade-in">
@@ -1789,6 +2503,7 @@ function RegularRegisterView() {
             {filteredProducts.length === 0 ? (
               <ViewEmpty
                 bare
+                stacked
                 icon={<ShoppingBag className="h-6 w-6" />}
                 illustration="register"
                 title={copy.register.catalogPlaceholder}
@@ -1850,10 +2565,12 @@ function RegularRegisterView() {
           aria-label={isCartSheetModal && cartSheetOpen ? copy.register.cartSheetTitle : undefined}
           tabIndex={isCartSheetModal && cartSheetOpen ? -1 : undefined}
           className={cn(
-            // Desktop: normal sidebar column. transform-none rather than
+            // Desktop: a sidebar column capped to the viewport. It stays a flex
+            // column so the cart scrolls while payment and Cobrar stay put.
+            // transform-none rather than
             // translate-y-0, which would still emit a transform and make this a
             // containing block for anything absolutely positioned inside it.
-            "xl:sticky xl:top-4 xl:bottom-auto xl:inset-x-auto xl:z-auto xl:h-auto xl:max-h-[calc(100dvh-8rem)] xl:overflow-y-auto xl:bg-white xl:border xl:border-kova-border xl:rounded-kova-xl xl:shadow-kova-card xl:transform-none xl:transition-none xl:flex-none xl:block",
+            "xl:sticky xl:top-4 xl:bottom-auto xl:inset-x-auto xl:z-auto xl:h-auto xl:max-h-[calc(100dvh-8rem)] xl:bg-white xl:border xl:border-kova-border xl:rounded-kova-xl xl:shadow-kova-card xl:transform-none xl:transition-none xl:flex-none",
             // Mobile: full-height fixed sheet, translated down to leave only the
             // 5rem handle (h-20 below) visible above the bottom nav. Timing and
             // easing live in .kv-cart-sheet, which needs the asymmetry.
@@ -1902,668 +2619,117 @@ function RegularRegisterView() {
             </div>
           </button>
 
-          {/* Mobile sheet scrolls here; desktop scrolls the integrated checkout. */}
-          <div className="flex-1 overflow-y-auto overscroll-contain xl:overflow-visible xl:flex-none">
-            <div className="space-y-4 p-3 xl:space-y-0 xl:p-0">
-          <Card aria-label={copy.register.cart} className="xl:block xl:rounded-none xl:border-0 xl:shadow-none">
-            <CardHeader className="hidden border-b pb-4 xl:block xl:border-kova-ink xl:bg-kova-ink xl:text-kova-on-ink">
-              <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-lg font-semibold leading-none tracking-tight">
-                  <ShoppingCart className="h-4 w-4" />
-                  {copy.register.cart}
-                </h2>
-                {cartUnitCount > 0 && (
-                  <Badge key={cartUnitCount} variant="secondary" className="kv-count-pop">
-                    {cartUnitCount}
-                  </Badge>
-                )}
+          {desktopCheckout ? (
+            saleResultVisible ? desktopSaleSuccess : <>
+          <div className="hidden shrink-0 border-b border-kova-ink bg-kova-ink px-5 py-4 text-kova-on-ink xl:block">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-lg font-semibold leading-none tracking-tight">
+                <ShoppingCart className="h-4 w-4" />
+                {copy.register.cart}
+              </h2>
+              {cartUnitCount > 0 && (
+                <Badge key={cartUnitCount} variant="secondary" className="kv-count-pop">
+                  {cartUnitCount}
+                </Badge>
+              )}
+            </div>
+          </div>
+          <form ref={formRef} onSubmit={(event) => void submitSale(event)} aria-label={copy.register.cart} className="flex min-h-0 flex-1 flex-col">
+            {/* Scrolls: what is being sold and the optional sale details. */}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <div className="px-4">
+                {/* Branches on cartRows, not cartItems: a row animating out has
+                    already left `cart`. */}
+                {cartRows.length === 0 ? cartEmpty : <div>{cartLines}</div>}
+                {lotPickers}
               </div>
-            </CardHeader>
+              {cartItems.length > 0 && (
+                <div className="space-y-3 px-4 pb-4 pt-3">
+                  {saleOptions}
+                  {splitToggles}
+                  {splitBillEnabled ? splitBillPanel : splitPaymentsEnabled ? splitPaymentsPanel : null}
+                </div>
+              )}
+            </div>
+            {/* Fixed footer: how the customer pays, the total and Cobrar. Solid
+                surface, no backdrop-filter (see docs/claude/motion-system.md). */}
+            <div className="shrink-0 space-y-3 border-t border-dashed border-kova-border bg-[var(--ticket-paper)] px-4 pb-3 pt-3">
+              {cartItems.length === 0 && saleOptions}
+              {pricingBreakdown}
+              {permissionNotice}
+              {cartItems.length > 0 && !splitBillEnabled && !splitPaymentsEnabled && singlePayment}
+              {cashBlockedNotice}
+              <div>
+                {chargeAction}
+                {shortcutHints}
+              </div>
+            </div>
+          </form>
+            </>
+          ) : (
+          /* Mobile sheet: cart, options and payment scroll together. */
+          <div className="flex-1 overflow-y-auto overscroll-contain">
+            <div className="space-y-4 p-3">
+          <Card aria-label={copy.register.cart}>
+          <div className="hidden">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-lg font-semibold leading-none tracking-tight">
+                <ShoppingCart className="h-4 w-4" />
+                {copy.register.cart}
+              </h2>
+              {cartUnitCount > 0 && (
+                <Badge key={cartUnitCount} variant="secondary" className="kv-count-pop">
+                  {cartUnitCount}
+                </Badge>
+              )}
+            </div>
+          </div>
             <CardContent className="p-4">
               {/* Branches on cartRows, not cartItems: a row that is animating out
                   has already left `cart`, so keying the empty state off cartItems
                   would render "carrito vacío" underneath the last ghost row. */}
-              {cartRows.length === 0 ? (
-                <div className="flex flex-col items-center py-10 text-center">
-                  <ShoppingCart className="h-10 w-10 text-muted-foreground/30 mb-2" />
-                  <p className="text-sm text-muted-foreground">{copy.register.cartPlaceholder}</p>
-                </div>
-              ) : (
-                <div className="space-y-3 xl:max-h-[30dvh] xl:overflow-y-auto xl:overscroll-contain">
-                  {cartRows.map(({ key: cartKey, item, state }) => {
-                    return (
-                      // The grid wrapper is what collapses on removal; the inner
-                      // row keeps its own look untouched.
-                      <div key={cartKey} className="kv-row-collapse" data-state={state}>
-                        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-lg border bg-background p-3 animate-fade-in xl:rounded-none xl:border-x-0 xl:border-t-0 xl:bg-white xl:px-0">
-                          <div className="flex min-w-0 items-start gap-3">
-                            <div className="hidden shrink-0 min-[360px]:block" data-testid="cart-line-thumbnail">
-                              <ProductThumbnail product={item.product} />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="break-words font-medium text-sm">{item.product.name}</p>
-                              {item.selectedModifiers.map((m) => (
-                                <p key={m.optionId} className="mt-0.5 break-words text-xs text-muted-foreground">
-                                  → {m.optionName}
-                                  {parseFloat(m.priceDelta) > 0 && ` (+${formatMoney(m.priceDelta)})`}
-                                </p>
-                              ))}
-                              <p className="text-xs text-muted-foreground mt-1">
-                                {copy.register.unitPrice(formatMoney(item.effectiveUnitPrice))}
-                              </p>
-                            </div>
-                          </div>
-                          <div className="col-start-1 row-start-2 flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => updateQuantity(cartKey, item.quantity - 1)}
-                              aria-label={copy.register.decreaseQuantity}
-                              className="flex h-11 w-11 items-center justify-center rounded-md border border-kova-border hover:bg-kova-mist active:scale-95 transition-[background-color,transform] duration-press ease-standard"
-                            >
-                              <Minus className="h-4 w-4" />
-                            </button>
-                            {/* key restarts kv-count-pop, so the changed line is
-                                the locus of the feedback on desktop. */}
-                            <span
-                              key={item.quantity}
-                              className="kv-count-pop w-8 text-center text-sm font-semibold tabular-nums"
-                            >
-                              {item.quantity}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => updateQuantity(cartKey, item.quantity + 1)}
-                              aria-label={copy.register.increaseQuantity}
-                              className="flex h-11 w-11 items-center justify-center rounded-md border border-kova-border hover:bg-kova-mist active:scale-95 transition-[background-color,transform] duration-press ease-standard"
-                            >
-                              <Plus className="h-4 w-4" />
-                            </button>
-                          </div>
-                          <div className="col-start-2 row-span-2 row-start-1 flex flex-col items-end gap-1">
-                            <p className="whitespace-nowrap text-sm font-bold tabular-nums">
-                              {formatMoney(centsToMoney(moneyToCents(item.effectiveUnitPrice) * item.quantity))}
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => removeItem(cartKey)}
-                              aria-label={copy.register.removeItem(item.product.name)}
-                              className="flex h-11 w-11 items-center justify-center rounded-kova-md text-destructive/70 hover:bg-destructive/10 hover:text-destructive-strong transition-colors"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              {[...new Map(cartItems.filter(item => item.product.track_lots).map(item => [item.product.id, item.product])).values()].map(product => {
-                const quantity = quantityInCart(product.id);
-                const rows = lotCache && lotCache.tenant_id === tenantId && lotCache.branch_id === lotBranchId ? availableLots(lotCache).filter(lot => lot.product_id === product.id) : [];
-                return <div key={product.id} className="mt-3"><p className="text-sm font-semibold">{product.name} · lotes</p>
-                  {lotError && <p role="alert" className="text-sm text-destructive">{lotError}</p>}
-                  {!lotCache && <p className="text-sm">Conéctate para cargar los lotes de esta sucursal.</p>}
-                  {lotCache && <p className="text-xs text-muted-foreground">Existencias guardadas: {new Date(lotCache.snapshot.captured_at).toLocaleString("es-MX")}.</p>}
-                  <LotPicker rows={rows} quantity={quantity} value={lotSelections[product.id] ?? proposeLots(rows, quantity)} onChange={parts => setLotSelections(previous => ({ ...previous, [product.id]: parts }))} />
-                  <Button type="button" variant="outline" onClick={() => setLotRefresh(value => value + 1)}>Actualizar lotes</Button>
-                </div>;
-              })}
+              {cartRows.length === 0 ? cartEmpty : <div className="space-y-3">{cartLines}</div>}
+              {lotPickers}
             </CardContent>
           </Card>
 
-          {/* Payment and cart share one desktop checkout surface. */}
-          <Card className="xl:rounded-none xl:border-x-0 xl:border-b-0 xl:border-t xl:border-dashed xl:bg-[var(--ticket-paper)] xl:shadow-none">
+          <Card>
             <form ref={formRef} onSubmit={(event) => void submitSale(event)}>
               <CardContent className="p-4 space-y-4">
-                {canCreateOrders && canViewCustomers && <MemberLookup identity={rewardIdentity} online={online && state.status === "authenticated" && state.sessionMode !== "offline"}
-                  disabled={submitting || !rewardCheckout.ready || Boolean(rewardCheckout.pending) || rewardCheckout.busy} onSelect={selectCustomer} />}
-                {customerId && selectedCustomerName && <SaleCustomerSummary name={selectedCustomerName} disabled={submitting || Boolean(rewardCheckout.pending) || rewardCheckout.busy}
-                  onChange={focusCustomerSearch} onClear={() => selectCustomer(null)} />}
-                <details ref={customerDetailsRef} className="rounded-lg border p-3">
-                  <summary className="cursor-pointer text-sm font-medium">{copy.register.saleOptions}</summary>
-                  <div className="mt-3 space-y-3">
-                    <Label htmlFor="sale-customer-query">{copy.register.customerSearch}</Label>
-                    <Input ref={customerSearchRef} id="sale-customer-query" value={customerQuery} onChange={(event) => setCustomerQuery(event.target.value)} placeholder={copy.register.customerSearchPlaceholder} />
-                    <Label htmlFor="sale-customer">{copy.register.saleCustomer}</Label>
-                    <Select id="sale-customer" value={customerId} onChange={(event) => selectCustomer(customers.find(customer => customer.id === event.target.value) ?? (event.target.value === customerId && selectedCustomerName ? { id: customerId, name: selectedCustomerName } : null))}>
-                      <option value="">{copy.register.walkInCustomer}</option>
-                      {customerId && !customers.some((customer) => customer.id === customerId) && <option value={customerId}>{selectedCustomerName || "Cliente seleccionado"}</option>}
-                      {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
-                    </Select>
-                    {canAdjustPricing && <>
-                      <Label htmlFor="sale-discount">{copy.register.saleDiscount}</Label>
-                      <Input id="sale-discount" inputMode="decimal" value={discount} disabled={Boolean(selectedReward) || Boolean(activeCoupon)} onChange={(event) => setDiscount(event.target.value)} />
-                      <Label htmlFor="sale-tax">{copy.register.saleTax}</Label>
-                      <Input id="sale-tax" inputMode="decimal" value={taxRate} onChange={(event) => setTaxRate(event.target.value)} />
-                      <p className="text-xs text-muted-foreground">{copy.register.saleTaxHint}</p>
-                    </>}
-                    {!pricing.valid && <p role="alert" className="text-sm text-destructive">{copy.register.salePricingInvalid}</p>}
-                  </div>
-                </details>
-                  {customerId && cartItems.length > 0 && <RewardPicker key={rewardIdentityKey} identity={rewardIdentity} customerId={customerId} subtotal={pricing.subtotal} online={online} manualDiscount={moneyToCents(discount) > 0} selected={Boolean(selectedReward)} onSelect={offer => setRewardChoice(offer ? { scope: rewardIdentityKey, offer } : null)} />}
-                  {canUseCoupons && cartItems.length > 0 && !selectedReward && (
-                    <div className="space-y-2 rounded-kova-md border px-3 py-2.5 text-sm">
-                      {activeCoupon ? (
-                        <div className="flex items-center justify-between gap-2">
-                          <span><span className="font-medium">Cupón {activeCoupon.code}</span> · −{formatMoney(activeCoupon.discount)}</span>
-                          <Button type="button" variant="ghost" size="sm" onClick={() => { setCouponOffer(null); setCouponMessage(""); }}>Quitar</Button>
-                        </div>
-                      ) : (
-                        <div className="flex items-end gap-2">
-                          <div className="min-w-0 flex-1">
-                            <Label htmlFor="sale-coupon" className="text-xs">Cupón</Label>
-                            {/* Not a nested form: inside the sale form, Enter or a submit would charge the sale. */}
-                            <Input id="sale-coupon" value={couponCode} maxLength={40} autoComplete="off" placeholder="Código" disabled={!online} onChange={(event) => setCouponCode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyCoupon(); } }} />
-                          </div>
-                          <Button type="button" variant="outline" disabled={!online || couponBusy || !couponCode.trim()} onClick={applyCoupon}>Aplicar</Button>
-                        </div>
-                      )}
-                      {couponOffer && !activeCoupon ? <p className="text-xs text-muted-foreground">El carrito cambió: vuelve a aplicar el cupón.</p> : null}
-                      {!online ? <p className="text-xs text-muted-foreground">Los cupones se validan con conexión.</p> : null}
-                      {couponMessage ? <p role="alert" className="text-xs text-destructive">{couponMessage}</p> : null}
-                    </div>
-                  )}
-                {(pricing.discount > 0 || pricing.tax > 0) && <div className="text-sm space-y-1">
-                  <div className="flex justify-between"><span>Subtotal</span><span>{formatMoney(centsToMoney(pricing.subtotal))}</span></div>
-                  <div className="flex justify-between"><span>Descuento</span><span>−{formatMoney(centsToMoney(pricing.discount))}</span></div>
-                  <div className="flex justify-between"><span>Impuesto adicional ({taxRate}%)</span><span>{formatMoney(centsToMoney(pricing.tax))}</span></div>
-                </div>}
-                {!canCreateOrders && (
-                  <div className="flex items-center gap-2 rounded-lg bg-warning/20 border border-warning/30 px-3 py-2 text-sm text-warning-foreground">
-                    <AlertCircle className="h-4 w-4 shrink-0" />
-                    {copy.register.permissionHidden}
-                  </div>
-                )}
+                {saleOptions}
+                {pricingBreakdown}
+                {permissionNotice}
 
                 {cartItems.length === 0 ? (
                   <div className="rounded-lg border border-dashed bg-muted/30 p-4 text-sm">
                     <p className="font-medium text-foreground">{copy.register.paymentEmptyTitle}</p>
                     <p className="mt-1 text-muted-foreground">{copy.register.paymentEmptyBody}</p>
                   </div>
-                ) : splitBillEnabled ? (
-                  <SplitBillPanel
-                    idPrefix="register-split"
-                    lines={cartItems.map((item) => ({
-                      key: cartLineKey(item),
-                      name: item.product.name,
-                      detail: item.selectedModifiers.map((modifier) => modifier.optionName).join(" · ") || undefined,
-                      quantity: item.quantity,
-                    }))}
-                    owners={Object.fromEntries(billLines.map((line) => [line.key, unitsOf(line, splitAssignment, splitPeople)]))}
-                    people={splitPeople}
-                    totals={splitBill.totals}
-                    payments={splitBillPayments}
-                    cashAllowed={hasOpenShift === true}
-                    onPeopleChange={changeSplitPeople}
-                    onAssign={assignUnit}
-                    onPaymentChange={(person, patch) => setSplitBillPayments((current) => current.map((payment, index) => index === person ? { ...payment, ...patch } : payment))}
-                  />
-                ) : splitPaymentsEnabled ? (
-                  <div className="space-y-3">
-                    {splitPayments.map((payment, index) => (
-                      <div key={payment.id} className="rounded-lg border p-3 space-y-2 animate-fade-in">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-muted-foreground uppercase">
-                            {copy.register.paymentNumber(index + 1)}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={splitPayments.length === 1}
-                            onClick={() => removeSplitPayment(payment.id)}
-                            className="text-xs text-destructive hover:underline disabled:opacity-40"
-                          >
-                            {copy.register.removePayment}
-                          </button>
-                        </div>
-                        <Select
-                          aria-label={`Método de pago ${index + 1}`}
-                          value={payment.method}
-                          onChange={(event) =>
-                            updateSplitPayment(payment.id, {
-                              method: event.target.value as PaymentMethod,
-                              amountTendered: "",
-                              reference: "",
-                            })
-                          }
-                        >
-                          <option value="cash" disabled={hasOpenShift !== true}>
-                            {copy.register.cash}
-                          </option>
-                          <option value="bank_transfer">{copy.register.bankTransfer}</option>
-                          <option value="manual_card">{copy.register.manualCard}</option>
-                        </Select>
-                        <div className="space-y-1">
-                          <Label htmlFor={`amount-${payment.id}`}>{copy.register.amount}</Label>
-                          <Input
-                            id={`amount-${payment.id}`}
-                            min="0"
-                            step="0.01"
-                            type="number"
-                            inputMode="decimal"
-                            placeholder={copy.register.amount}
-                            value={payment.amount}
-                            onChange={(event) =>
-                              updateSplitPayment(payment.id, {
-                                amount: event.target.value.replace(/^-/, ""),
-                              })
-                            }
-                          />
-                        </div>
-                        {payment.method === "cash" ? (
-                          <div className="space-y-1">
-                            <Label htmlFor={`cashTendered-${payment.id}`}>{copy.register.amountTendered}</Label>
-                            <Input
-                              id={`cashTendered-${payment.id}`}
-                              min="0"
-                              step="0.01"
-                              type="number"
-                              inputMode="decimal"
-                              placeholder={copy.register.amountTendered}
-                              value={payment.amountTendered}
-                              onChange={(event) =>
-                                updateSplitPayment(payment.id, {
-                                  amountTendered: event.target.value.replace(/^-/, ""),
-                                })
-                              }
-                            />
-                          </div>
-                        ) : (
-                          <div className="space-y-1">
-                            <Label htmlFor={`reference-${payment.id}`}>{copy.register.paymentReference}</Label>
-                            <Input
-                              id={`reference-${payment.id}`}
-                              placeholder={copy.register.optionalReference}
-                              value={payment.reference}
-                              onChange={(event) =>
-                                updateSplitPayment(payment.id, { reference: event.target.value })
-                              }
-                            />
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                    <Button type="button" variant="outline" size="sm" onClick={addSplitPayment} className="w-full">
-                      <Plus className="h-3.5 w-3.5" />
-                      {copy.register.addPayment}
-                    </Button>
-                    <div className="rounded-lg bg-muted/50 p-3 space-y-1">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">{copy.register.paymentTotal}</span>
-                        <span className="font-semibold tabular-nums">{formatMoney(centsToMoney(splitPaymentTotalCents))}</span>
-                      </div>
-                      {!splitTotalMatches && (
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">
-                            {splitRemainingCents > 0 ? copy.register.remaining : copy.register.splitOver}
-                          </span>
-                          <span className="font-semibold text-destructive tabular-nums">
-                            {formatMoney(centsToMoney(Math.abs(splitRemainingCents)))}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    {/* Live payment status — tells the cashier why they can or can't charge yet. */}
-                    {cartItems.length > 0 &&
-                      (!splitTotalMatches ? (
-                        <p className="flex items-center gap-1.5 text-xs text-destructive">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                          {copy.register.splitTotalMismatch}
-                        </p>
-                      ) : !splitCashIsValid ? (
-                        <p className="flex items-center gap-1.5 text-xs text-destructive">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                          {copy.register.splitCashShort}
-                        </p>
-                      ) : splitHasPayment ? (
-                        <p className="flex items-center gap-1.5 text-xs text-kova-growth-strong">
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          {copy.register.splitBalanced}
-                        </p>
-                      ) : null)}
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {/* Payment method button group */}
-                    <div>
-                      <Label id="paymentMethodLabel" className="mb-2 block">{copy.register.paymentMethod}</Label>
-                      <RegisterPaymentMethodSelector
-                        label={copy.register.paymentMethod}
-                        labelledBy="paymentMethodLabel"
-                        value={paymentMethod}
-                        options={paymentMethodOptions.map(({ value, label, icon }) => ({
-                          value,
-                          label,
-                          icon,
-                          disabled: value === "cash" && hasOpenShift !== true,
-                          onDisabledSelect: () => toast(
-                            cashShiftMessage,
-                            cashShiftLoading ? "info" : "warning",
-                          ),
-                        }))}
-                        onChange={selectPaymentMethod}
-                        onKeyDown={(e) =>
-                          handleRadioGroupKeyDown(
-                            e,
-                            paymentMethodOptions.map(({ value }) => ({
-                              value,
-                              disabled: value === "cash" && hasOpenShift !== true,
-                            })),
-                            paymentMethod,
-                            selectPaymentMethod,
-                          )
-                        }
-                      />
-                    </div>
-
-                    {paymentMethod === "cash" && (
-                      <div className="space-y-2">
-                        <Label htmlFor="cashTendered">{copy.register.amountTendered}</Label>
-                        <Input
-                          ref={cashTenderedRef}
-                          id="cashTendered"
-                          min="0"
-                          step="0.01"
-                          type="number"
-                          inputMode="decimal"
-                          placeholder={copy.register.amountTendered}
-                          value={cashTendered}
-                          onChange={(event) => updateCashTenderedFromInteraction(event.target.value)}
-                          onBlur={() => {
-                            setCashTenderedTouched(true);
-                            if (cashPaymentNeedsAmount) reportCashValidationBlocked();
-                          }}
-                          aria-invalid={showCashValidationError || undefined}
-                          aria-errormessage={showCashValidationError ? "cashTendered-error" : undefined}
-                          aria-describedby={
-                            showCashValidationError
-                              ? "cashTendered-error"
-                              : hasCashTendered
-                                ? "cashTendered-status"
-                                : "cashTendered-help"
-                          }
-                        />
-                        {/* Quick cash: exact amount first, then round-ups above the
-                            total, so the cashier taps instead of typing. */}
-                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                          <button
-                            type="button"
-                            onClick={() => updateCashTenderedFromInteraction(totalAmount)}
-                            className="min-h-11 rounded-lg border bg-background px-2 py-1.5 text-sm font-medium hover:border-primary/40 hover:bg-muted/30 transition-colors"
-                          >
-                            {copy.register.exactCash}
-                          </button>
-                          {suggestCashBills(totalCents).map((bill) => (
-                            <button
-                              key={bill}
-                              type="button"
-                              onClick={() => updateCashTenderedFromInteraction(String(bill))}
-                              className="min-h-11 rounded-lg border bg-background px-2 py-1.5 text-sm font-medium tabular-nums hover:border-primary/40 hover:bg-muted/30 transition-colors"
-                            >
-                              {formatWholePesos(bill)}
-                            </button>
-                          ))}
-                        </div>
-                        {(() => {
-                          if (showCashValidationError) {
-                            const shortfallCents = totalCents - tenderedCents;
-                            return (
-                              <div className="flex justify-between rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-sm">
-                                <span className="text-destructive">{copy.register.cashShortfall}</span>
-                                <span className="font-bold text-destructive tabular-nums">{formatMoney(centsToMoney(shortfallCents))}</span>
-                              </div>
-                            );
-                          }
-                          if (!hasCashTendered) {
-                            return (
-                              <p
-                                id="cashTendered-help"
-                                className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground"
-                              >
-                                {copy.register.cashTenderedHint}
-                              </p>
-                            );
-                          }
-                          return (
-                            <div id="cashTendered-status" className="flex justify-between rounded-lg bg-muted/50 p-3 text-sm">
-                              <span className="text-muted-foreground">{copy.register.changeDue}</span>
-                              <span className="font-bold text-primary tabular-nums">{formatMoney(centsToMoney(changeDueCents))}</span>
-                            </div>
-                          );
-                        })()}
-                        {showCashValidationError && (
-                          <p id="cashTendered-error" role="alert" className="flex items-center gap-1.5 text-xs text-destructive">
-                            <AlertCircle className="h-3.5 w-3.5" />
-                            {copy.register.cashTooLow}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {(paymentMethod === "bank_transfer" || paymentMethod === "manual_card") && (
-                      <div className="space-y-2">
-                        <Label htmlFor="reference">{copy.register.paymentReference}</Label>
-                        <Input
-                          id="reference"
-                          placeholder={copy.register.optionalReference}
-                          value={reference}
-                          onChange={(event) => setReference(event.target.value)}
-                        />
-                      </div>
-                    )}
-
-                  </div>
-                )}
+                ) : splitBillEnabled ? splitBillPanel : splitPaymentsEnabled ? splitPaymentsPanel : singlePayment}
 
                 {/* Split payment is common at Mexican counters (cash + transfer),
                     so the toggle stays visible instead of behind a disclosure. */}
-                {cartItems.length > 0 && (
-                  <label
-                    className={cn(
-                      "flex min-h-11 cursor-pointer items-start gap-3 rounded-kova-md border px-3 py-2.5 text-sm transition-colors duration-quick ease-standard",
-                      splitPaymentsEnabled
-                        ? "border-primary/40 bg-primary/5"
-                        : "border-kova-border hover:border-primary/30",
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={splitPaymentsEnabled}
-                      onChange={(event) => toggleSplitPayments(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary"
-                    />
-                    <SplitSquareHorizontal className="mt-0.5 h-4 w-4 shrink-0 text-kova-muted" aria-hidden="true" />
-                    <span className="space-y-0.5">
-                      <span className="block text-sm font-medium">{copy.register.splitPayment}</span>
-                      <span className="block text-xs text-muted-foreground">{copy.register.splitPaymentHint}</span>
-                    </span>
-                  </label>
-                )}
-                {cartItems.length > 0 && !selectedReward && (
-                  <label
-                    className={cn(
-                      "flex min-h-11 cursor-pointer items-start gap-3 rounded-kova-md border px-3 py-2.5 text-sm transition-colors duration-quick ease-standard",
-                      splitBillEnabled ? "border-primary/40 bg-primary/5" : "border-kova-border hover:border-primary/30",
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={splitBillEnabled}
-                      onChange={(event) => toggleSplitBill(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-input text-primary focus:ring-primary"
-                    />
-                    <Users className="mt-0.5 h-4 w-4 shrink-0 text-kova-muted" aria-hidden="true" />
-                    <span className="space-y-0.5">
-                      <span className="block text-sm font-medium">Dividir cuenta</span>
-                      <span className="block text-xs text-muted-foreground">Cada quien paga lo que consumió; un solo ticket con la parte de cada persona.</span>
-                    </span>
-                  </label>
-                )}
+                {splitToggles}
 
                 {/* Cash is blocked without an open drawer — tell the cashier
                     why the charge button is disabled and how to unblock it. */}
-                {cashBlocked && (
-                  <div
-                    role={cashShiftLoading ? "status" : undefined}
-                    className={cn(
-                      "flex items-start gap-2 rounded-lg border p-3 text-xs sm:text-sm",
-                      cashShiftLoading
-                        ? "border-border bg-muted/40 text-muted-foreground"
-                        : "border-destructive/30 bg-destructive/10 text-destructive-strong",
-                    )}
-                  >
-                    {cashShiftLoading
-                      ? <Skeleton className="mt-0.5 h-4 w-4 shrink-0" />
-                      : <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                    <span className="min-w-0 flex-1">
-                      {cashShiftMessage}
-                    </span>
-                    {!cashShiftLoading && renderOpenShiftAction()}
-                  </div>
-                )}
+                {cashBlockedNotice}
 
-                {/* The total and explicit charge action stay together.
-                    In the sheet and desktop checkout they stick to the scroller:
-                    with cash keypad, quick amounts and split payment above it,
-                    "Cobrar" otherwise sat below the fold on every phone sale.
-                    Solid surface, no backdrop-filter (a filter would make this a
-                    containing block — see docs/claude/motion-system.md). */}
-                <div className="sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-kova-border bg-card px-4 pb-4 pt-3 xl:bg-[var(--ticket-paper)]">
-                <div className="mb-3 flex items-center justify-between gap-3 border-b pb-3 pt-1">
-                  <span className="text-sm font-medium text-muted-foreground">{copy.register.total}</span>
-                  <span className="text-3xl font-bold tabular-nums text-kova-ink">{formatMoney(totalAmount)}</span>
+                {/* The total and explicit charge action stay together and stick
+                    to the sheet's scroller: with cash keypad, quick amounts and
+                    split payment above it, "Cobrar" otherwise sat below the fold
+                    on every phone sale. Solid surface, no backdrop-filter (a
+                    filter would make this a containing block — see
+                    docs/claude/motion-system.md). */}
+                <div className="sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-kova-border bg-card px-4 pb-4 pt-3">
+                  {chargeAction}
                 </div>
-                <Button
-                  type="submit"
-                  disabled={customerIntentBlocked || (!canSubmitSale && !cashPaymentNeedsAmount)}
-                  aria-disabled={!canSubmitSale}
-                  onClick={(event) => {
-                    if (canSubmitSale) return;
-                    event.preventDefault();
-                    revealCashValidationAfterAttempt();
-                  }}
-                  size="xl"
-                  className={cn(
-                    "w-full bg-kova-growth-strong text-white hover:bg-kova-growth-strong/90 transition-[background-color,transform,box-shadow]",
-                    !canSubmitSale && cashPaymentNeedsAmount && "cursor-not-allowed opacity-50",
-                  )}
-                  variant="default"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {copy.register.salePending}
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-5 w-5" />
-                      {copy.register.completeSale}
-                      {/* The total is already announced in the summary; showing it
-                          here confirms the amount at the moment of charging. */}
-                      {totalCents > 0 && (
-                        <span aria-hidden="true" className="tabular-nums">{formatMoney(totalAmount)}</span>
-                      )}
-                    </>
-                  )}
-                </Button>
-                </div>
-                <p className="hidden items-center justify-center gap-x-3 gap-y-1 text-xs text-muted-foreground xl:flex xl:flex-wrap">
-                  <ShortcutHint keys={[MOD_KEY_LABEL, "Enter"]} label={copy.register.shortcutCharge} />
-                  <ShortcutHint keys={["/"]} label={copy.register.shortcutSearch} />
-                  <ShortcutHint keys={["F2"]} label={copy.register.shortcutCash} />
-                </p>
               </CardContent>
             </form>
           </Card>
-
-          {/* Completed sale result (desktop card) */}
-          {saleResultVisible && (
-            <Card
-              className={cn(
-                "hidden animate-fade-in xl:block",
-                isPendingSync
-                  ? "border-warning/40 bg-warning/10"
-                  : "border-kova-growth/30 bg-kova-growth/5",
-              )}
-            >
-              <CardContent className="p-4">
-                <div className="mb-3 flex items-start gap-3">
-                  <div
-                    className={cn(
-                      // Same two beats as the mobile overlay, so the moment reads
-                      // the same on both.
-                      "flex h-9 w-9 items-center justify-center rounded-lg kv-success-badge",
-                      isPendingSync
-                        ? "bg-warning/20 text-warning-foreground"
-                        : "bg-kova-growth/15 text-kova-growth",
-                    )}
-                  >
-                    {isPendingSync ? (
-                      <CloudOff className="h-5 w-5" />
-                    ) : (
-                      <CheckCircle2 className="h-5 w-5" />
-                    )}
-                  </div>
-                  <div className="kv-success-headline">
-                    <p
-                      className={cn(
-                        "font-semibold",
-                        isPendingSync ? "text-warning-foreground" : "text-kova-growth-strong",
-                      )}
-                    >
-                      {isPendingSync
-                        ? copy.register.offlineSaleSavedTitle
-                        : copy.register.saleComplete}
-                    </p>
-                    <p className="mt-1 text-2xl font-bold tabular-nums text-kova-ink">
-                      {formatMoney(displayedSaleTotal)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {isPendingSync
-                        ? pendingReceipt?.syncFailed ? copy.register.saleRejected : copy.register.offlineSaleSavedSubtitle
-                        : copy.register.saleSuccessSubtitle}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {receiptProps && (
-                    <Button variant="outline" size="sm" onClick={() => window.print()}>
-                      <Printer className="h-3.5 w-3.5" />
-                      {copy.register.printReceipt}
-                    </Button>
-                  )}
-                  {completedOrder && (
-                    <Link to={`/orders/${completedOrder.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      {copy.register.openOrder}
-                    </Link>
-                  )}
-                  {completedOrder && appointmentId && currentIntent?.customer && <Link to={`/appointments?appointmentId=${appointmentId}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>Volver a la cita y vincular venta</Link>}
-                  {pendingReceipt?.syncFailed && (
-                    <Link to="/sync-queue" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-                      {copy.register.viewQueue}
-                    </Link>
-                  )}
-                  <Button size="sm" onClick={resetSale}>
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    {copy.register.newSale}
-                  </Button>
-                </div>
-                <p className="hidden text-xs text-muted-foreground xl:block">
-                  <ShortcutHint keys={["N"]} label={copy.register.shortcutNewSale} />
-                </p>
-                {/* On-screen preview for desktop. A separate print-only copy below
-                    stays independent from viewport-specific success layouts. */}
-                {receiptProps && (
-                  <TicketPaper className="mt-4">
-                    <ReceiptTemplate {...receiptProps} />
-                  </TicketPaper>
-                )}
-              </CardContent>
-            </Card>
-          )}
             </div>
           </div>
+          )}
         </div>
       </fieldset>
 
@@ -2588,18 +2754,16 @@ function RegularRegisterView() {
       )}
 
       {/* Mobile full-screen success state */}
-      {saleResultVisible && (
+      {saleResultVisible && isCartSheetModal && (
         // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- keydown implements the APG modal focus trap for this dialog
         <div
           ref={successOverlayRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="sale-success-title"
-          className="fixed inset-0 z-50 flex flex-col bg-background animate-fade-in xl:hidden"
+          className="fixed inset-0 z-50 flex flex-col bg-background animate-fade-in"
           style={{ paddingTop: "env(safe-area-inset-top)", paddingBottom: "env(safe-area-inset-bottom)" }}
-          // Container-scoped trap (APG modal pattern): on desktop this overlay
-          // is display:none, so focus never lands inside it and the handler
-          // never fires there.
+          // Container-scoped focus trap for the mobile success dialog.
           onKeyDown={(e) => {
             if (successOverlayRef.current) trapTabKey(e, successOverlayRef.current);
           }}

@@ -91,7 +91,7 @@ describe("simple task navigation and complete discovery", () => {
     expect(search).toHaveFocus();
     expect(navigation().getByRole("button", { name: "Productos y operación" })).toBeVisible();
     await act(async () => {});
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
     expect(window.localStorage.getItem("kova-sidebar-groups-v1")).toBeNull();
   });
 
@@ -122,7 +122,7 @@ describe("simple task navigation and complete discovery", () => {
   it("matches accents and task descriptions, and Escape clears an empty-result search", async () => {
     host(); const search = screen.getByRole("searchbox", { name: "Buscar sección" });
     fireEvent.change(search, { target: { value: "FACTURACIÓN" } });
-    expect(navigation().getByRole("link", { name: "Solicitudes de factura" })).toHaveAttribute("href", "/settings/integrations");
+    expect(navigation().getByRole("link", { name: "Datos fiscales" })).toHaveAttribute("href", "/settings/integrations");
     fireEvent.change(search, { target: { value: "¿Qué vendo?" } });
     expect(navigation().getByRole("link", { name: "Análisis" })).toHaveAttribute("href", "/reports");
     fireEvent.change(search, { target: { value: "inexistente" } });
@@ -225,12 +225,40 @@ describe("simple task navigation and complete discovery", () => {
     const paths = nav.getAllByRole("link").map(link => link.getAttribute("href"));
     expect(new Set(paths).size).toBe(paths.length);
     // 28 with Preparación (E7); 29 with Cupones (E8), for roles that manage discounts;
-    // 30 with Mesas (E10, ADR-047), for every role that sells.
-    expect(paths).toHaveLength(30);
+    // 30 with Mesas (E10, ADR-047), for every role that sells; 29 while
+    // Conciliación stays hidden until it reads a real bank statement.
+    expect(paths).toHaveLength(29);
     expect(paths).toEqual(expect.arrayContaining(["/purchasing", "/settings/integrations", "/followups", "/commercial-requests", "/customers", "/appointments", "/loyalty"]));
     expect(paths).not.toContain("/settings/channels");
+    expect(paths).not.toContain("/reconciliation");
     expect(nav.getByRole("link", { name: "Compras y proveedores" }).querySelector("span[aria-hidden]")).not.toHaveClass("truncate");
     await act(async () => {});
+  });
+
+  it.each([
+    ["test_connected", "Solicitudes de factura"],
+    ["live_ready", "Solicitudes de factura"],
+    ["not_connected", "Datos fiscales"],
+  ])("names the fiscal destination after the CFDI connection: %s", async (cfdiStatus, label) => {
+    vi.mocked(fetch).mockImplementation(async url => Response.json(
+      url === "/api/v1/integrations/readiness" ? { cfdi_status: cfdiStatus } : { enabled: false },
+    ));
+    host("/inbox");
+    fireEvent.click(navigation().getByRole("button", { name: "Configuración" }));
+    expect(await navigation().findByRole("link", { name: label })).toHaveAttribute("href", "/settings/integrations");
+    await act(async () => {});
+    const other = label === "Datos fiscales" ? "Solicitudes de factura" : "Datos fiscales";
+    expect(navigation().queryByRole("link", { name: other })).toBeNull();
+  });
+
+  it("keeps invoice requests out of the menu when the fiscal lookup fails", async () => {
+    vi.mocked(fetch).mockImplementation(async url => url === "/api/v1/integrations/readiness"
+      ? new Response("{}", { status: 503 }) : Response.json({ enabled: false }));
+    host("/inbox");
+    await act(async () => {});
+    fireEvent.click(navigation().getByRole("button", { name: "Configuración" }));
+    expect(navigation().getByRole("link", { name: "Datos fiscales" })).toBeVisible();
+    expect(navigation().queryByRole("link", { name: "Solicitudes de factura" })).toBeNull();
   });
 
   it.each([
@@ -263,6 +291,7 @@ describe("simple task navigation and complete discovery", () => {
     host();
     await act(async () => {});
     expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContain("/api/v1/messaging/readiness");
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).not.toContain("/api/v1/integrations/readiness");
     expect(navigation().queryByRole("link", { name: "Canales del negocio" })).toBeNull();
   });
 
@@ -452,7 +481,7 @@ describe("simple task navigation and complete discovery", () => {
       expect(screen.getByLabelText("Ruta actual")).toHaveTextContent(href);
     }
     await act(async () => {});
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
   });
 
   it("never offers creation without both parent access and create permission, or owner-only employee settings to managers", async () => {

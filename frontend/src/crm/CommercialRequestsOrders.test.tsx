@@ -20,6 +20,8 @@ afterEach(() => vi.unstubAllGlobals());
 it("offers direct order review only for structured requests with the order feature available", async () => {
   mount();
   expect(await screen.findByRole("button", { name: "Revisar pedido de Visitante" })).toBeEnabled();
+  // The record name stays in the accessible name; the visible label stays short.
+  expect(screen.getByRole("button", { name: "Revisar pedido de Visitante" }).textContent).toBe("Revisar pedido");
   expect(screen.getByRole("button", { name: "Revisar solicitud de Visitante" })).toBeEnabled();
   expect(fetchMock.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
 });

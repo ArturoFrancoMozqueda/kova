@@ -9,8 +9,9 @@ export type RegisterProductCardProps = {
   price: string | number;
   image?: ReactNode;
   /**
-   * Without a photo, a small monogram colored by this seed (the category) lets
-   * a cashier spot a group at a glance. `null` means no category: neutral ink.
+   * Without a photo, a monogram block the size of the photo, tinted by this
+   * seed (the category), keeps the grid even and lets a cashier spot a group
+   * at a glance. `null` means no category: neutral ink.
    */
   accentSeed?: string | null;
   status?: { label: string; tone: "muted" | "warning" };
@@ -29,12 +30,24 @@ function monogramLetters(name: string) {
   return letters.toLocaleUpperCase("es-MX");
 }
 
-/** Decorative: the button's accessible name already carries the product name. */
-function ProductMonogram({ name, seed }: { name: string; seed: string | null }) {
+/**
+ * Decorative: the button's accessible name already carries the product name.
+ * Same footprint as `RegisterProductPhoto` (80 px tall, full width) so a tile
+ * without a photo lines up with its photographed neighbours instead of
+ * collapsing the grid. Tinted with the category color, so a cashier still
+ * spots a group at a glance; `null` (no category) stays neutral ink.
+ */
+function ProductMonogram({ name, seed, layout }: { name: string; seed: string | null; layout: "tile" | "row" | "responsive" }) {
+  const accent = seed ? avatarColorFor(seed) : "var(--kova-ink)";
   return (
     <span aria-hidden="true" data-testid="product-monogram"
-      style={{ backgroundColor: seed ? avatarColorFor(seed) : "var(--kova-ink)" }}
-      className="mr-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-semibold text-white">
+      style={{ color: accent, backgroundColor: `color-mix(in srgb, ${accent} 12%, white)` }}
+      className={cn(
+        "flex shrink-0 select-none items-center justify-center rounded-lg font-semibold tracking-wide",
+        layout === "tile" && "h-20 w-full text-2xl",
+        layout === "row" && "h-12 w-12 text-sm",
+        layout === "responsive" && "h-12 w-12 text-sm sm:h-20 sm:w-full sm:text-2xl",
+      )}>
       {monogramLetters(name)}
     </span>
   );
@@ -82,9 +95,10 @@ export function RegisterProductCard({
       )}
     >
       <div className={cn("flex flex-1 min-w-0 items-center gap-3", gridTile && "flex-col items-stretch gap-2", !compact && !gridTile && "sm:block sm:space-y-2")}>
-        {image}
+        {image ?? (accentSeed !== undefined
+          ? <ProductMonogram name={name} seed={accentSeed} layout={gridTile ? "tile" : compact ? "row" : "responsive"} />
+          : null)}
         <div className="flex min-w-0 flex-1 items-start justify-between gap-1">
-          {!image && accentSeed !== undefined ? <ProductMonogram name={name} seed={accentSeed} /> : null}
           <p className="line-clamp-2 min-w-0 flex-1 text-sm font-medium leading-snug transition-colors group-hover:text-primary">
             {name}
           </p>

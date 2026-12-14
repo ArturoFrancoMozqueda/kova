@@ -389,7 +389,7 @@ def test_cash_sale_without_open_shift_rejected():
         payments=[{"method": "cash", "amount": "25.00", "amount_tendered": "25.00"}],
     )
     assert response.status_code == 400, response.text
-    assert "Open a shift before accepting cash payments" in response.text
+    assert "Para cobrar en efectivo, abre un turno de caja primero." in response.text
 
 
 def test_card_sale_without_open_shift_succeeds():

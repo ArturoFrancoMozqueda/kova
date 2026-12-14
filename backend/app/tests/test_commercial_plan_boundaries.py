@@ -29,6 +29,7 @@ from app.tenants.models import Tenant
 from app.tests.test_customer_orders import _create as create_customer_order
 from app.tests.test_customer_orders import _seed as seed_inventory
 from app.tests.test_loyalty import account as loyalty_account
+from app.tests.test_loyalty import busy_ledger
 from app.tests.test_loyalty import policy as save_loyalty_policy
 from app.tests.test_loyalty_enrollment import bootstrap, join
 from app.tests.test_loyalty_enrollment import prepare as prepare_enrollment
@@ -347,13 +348,16 @@ def test_earned_rewards_and_reversals_survive_without_new_accrual_after_downgrad
                                            "quantity": 4}],
                             })
     assert old_refund.status_code == 201, old_refund.text
-    assert loyalty_service.process(db, tenant_id) == 1
+    # The earned reversal is applied in the refund transaction, even after the downgrade.
+    assert loyalty_service.process(db, tenant_id) == 0
     db.commit()
     assert loyalty_account(client, customer)["balance"] == 0
     assert db.query(LoyaltyEntry).filter_by(tenant_id=tenant_id, kind="accrual").count() == 1
 
 
-def test_delayed_points_follow_the_server_sale_snapshot_across_plan_changes(client, db):
+def test_delayed_points_follow_the_server_sale_snapshot_across_plan_changes(
+    client, db, monkeypatch
+):
     tenant_id, customer, product, _ = program(client)
 
     def sell():
@@ -370,7 +374,9 @@ def test_delayed_points_follow_the_server_sale_snapshot_across_plan_changes(clie
         assert response.status_code == 201, response.text
         return db.get(Order, UUID(response.json()["id"]))
 
-    earned_before_downgrade = sell()
+    # A busy loyalty ledger defers the credit of a sale earned while the program was included.
+    with busy_ledger(monkeypatch):
+        earned_before_downgrade = sell()
     assert earned_before_downgrade.loyalty_eligible is True
     _assign_plan(db, tenant_id)
     excluded_sale = sell()

@@ -26,6 +26,26 @@ desempeño por persona. Un reporte histórico puede cambiar cuando se registra u
 devolución válida después. Los movimientos físicos de efectivo conservan su hora
 real en el turno donde se registraron y se concilian en Caja.
 
+## Panel: comparación del periodo en curso
+
+El periodo del Panel («Hoy», «7 días», «30 días») termina en el momento de la consulta, así que no
+se compara contra el periodo anterior completo: a las 9:30 de la mañana eso marcaba una caída que no
+existe. `GET /api/v1/reports/dashboard` devuelve:
+
+- `as_of`: el momento de la lectura en la zona horaria del negocio (ISO con desfase).
+- `previous_comparable_summary`: el periodo anterior de igual duración, cortado a la misma hora local
+  en su último día (ayer hasta las 9:30; los 7 días anteriores hasta las 9:30 de su séptimo día). Es
+  el comparativo que muestra el Panel, rotulado «vs ayer a esta hora».
+- `previous_summary`: el periodo anterior completo, sin cambio de significado.
+- `previous_hourly`: ventas netas por hora del periodo anterior completo; en «Hoy» se dibuja como
+  línea punteada de referencia.
+
+El corte es inclusivo y conserva la cohorte de venta: cuenta las ventas registradas hasta esa hora
+con todas sus devoluciones, y las cancelaciones registradas hasta esa hora (fecha del evento). La
+línea de «Hoy» se detiene en la hora en curso; las horas que todavía no ocurren no se dibujan como
+$0. Evidencia: `backend/app/tests/test_dashboard_overview.py`,
+`frontend/src/dashboard/visualData.test.ts`.
+
 ## Anticipos de pedidos
 
 Un anticipo no es venta: entra a la caja del turno cuando se recibe y la venta del pedido se cuenta

@@ -34,6 +34,20 @@ _SECRET_ASSIGNMENT_PATTERN = re.compile(
 _DRAWER_CREDENTIAL_PATTERN = re.compile(
     r"(?<![A-Za-z0-9_-])[0-9a-fA-F-]{36}\.[0-9a-fA-F-]{36}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])"
 )
+_REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{8,64}")
+
+
+def get_request_id(request: Request) -> str:
+    """Keep the same safe identifier in logs and error responses."""
+    if request_id := getattr(request.state, "request_id", None):
+        return request_id
+    incoming = request.headers.get("x-request-id", "")
+    if _REQUEST_ID_PATTERN.fullmatch(incoming) and sum(c.isalnum() for c in incoming) >= 8:
+        request_id = incoming
+    else:
+        request_id = str(uuid4())
+    request.state.request_id = request_id
+    return request_id
 
 
 def redact_sensitive_text(value: str) -> str:
@@ -123,7 +137,7 @@ async def request_context_middleware(
     request: Request,
     call_next: Callable[[Request], Awaitable[Response]],
 ) -> Response:
-    request_id = request.headers.get("x-request-id") or str(uuid4())
+    request_id = get_request_id(request)
     request_id_token = request_id_var.set(request_id)
     tenant_id_token = tenant_id_var.set(None)
     user_id_token = user_id_var.set(None)

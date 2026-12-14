@@ -198,7 +198,7 @@ function RequestsWorkspace({ identity }: { identity: WorkspaceIdentity }) {
               </Link>
             )}
             {row.customer_order_id && panel.online && ordersEnabled && <Link to={`/pedidos/${encodeURIComponent(row.customer_order_id)}`} className="inline-flex min-h-11 items-center text-sm font-medium text-kova-blue underline">Ver pedido</Link>}
-            {row.status === "new" && ordersEnabled && Boolean(row.order_lines?.length) && <Button className="h-auto min-h-11 whitespace-normal" disabled={panel.busy || !panel.online} onClick={() => { setOrderReview(row); setSelected(null); setSearch(""); }}>Revisar pedido de {row.name}</Button>}
+            {row.status === "new" && ordersEnabled && Boolean(row.order_lines?.length) && <Button className="h-auto min-h-11 whitespace-normal" disabled={panel.busy || !panel.online} aria-label={`Revisar pedido de ${row.name}`} onClick={() => { setOrderReview(row); setSelected(null); setSearch(""); }}>Revisar pedido</Button>}
             {row.status === "new" && (
               <Button
                 className="h-auto min-h-11 whitespace-normal text-left"

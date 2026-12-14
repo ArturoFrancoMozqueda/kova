@@ -12,7 +12,9 @@ from app.tenants.repository import lock_by_id
 
 def save_branch(db, membership, body, key, user_id, branch_id=None, *, commit=True):
     if not key:
-        raise bad_request("Idempotency-Key header is required")
+        raise bad_request(
+            "No pudimos identificar esta operación. Actualiza la página e intenta de nuevo."
+        )
     fingerprint = hashlib.sha256(
         f"branch:{branch_id}:{body.model_dump_json()}".encode()
     ).hexdigest()

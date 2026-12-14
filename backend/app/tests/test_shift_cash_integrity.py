@@ -278,7 +278,7 @@ def test_cash_movement_requires_and_replays_idempotency_key(client) -> None:
         json={**payload, "amount": "25.00"},
     )
     assert different_payload.status_code == 400
-    assert "different request body" in different_payload.text
+    assert "ya se registró con otros datos" in different_payload.text
 
 
 def test_close_waits_for_inflight_movement_and_includes_it(owner_engine, monkeypatch) -> None:
@@ -616,7 +616,9 @@ def test_concurrent_distinct_shift_closes_persist_exactly_one_close(
         rejected = next(body for _, status, body in outcomes if status == 400)
         assert len(connection_ids) == 2
         assert statuses == [201, 400]
-        assert rejected == {"detail": "Shift is already closed"}
+        assert rejected == {
+            "detail": "Este turno ya está cerrado. Abre un turno nuevo para seguir cobrando."
+        }
 
         with Session(owner_engine) as check:
             persisted = check.get(Shift, shift_id)

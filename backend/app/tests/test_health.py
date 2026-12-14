@@ -16,10 +16,13 @@ def test_health_head_ok(client: TestClient) -> None:
     assert response.content == b""
 
 
-def test_root_ok(client: TestClient) -> None:
+def test_root_is_not_exposed(client: TestClient) -> None:
+    # The API root used to answer with the internal app name and environment.
+    # Nothing (health checks, release verification, gateway probes) reads it.
     response = client.get("/")
-    assert response.status_code == 200
-    assert response.json()["app"] == "pos-backend"
+    assert response.status_code == 404
+    assert "pos-backend" not in response.text
+    assert "env" not in response.json()
 
 
 @pytest.mark.skipif(

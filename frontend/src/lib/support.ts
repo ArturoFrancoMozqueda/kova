@@ -1,5 +1,5 @@
 /**
- * Canal de soporte oficial durante la beta controlada de Kova.
+ * Canal de soporte oficial de Kova.
  *
  * Dirección pública del dominio: Cloudflare reenvía al buzón de soporte existente.
  * Landing, legales y ayuda comparten este contacto.

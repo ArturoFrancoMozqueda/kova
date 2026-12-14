@@ -27,7 +27,7 @@ export type Resource = {
 
 export function assistantApi(identity: Identity, signal?: AbortSignal | (() => AbortSignal)) {
   return async function request<T>(path: string, method = "GET", body?: unknown, key?: string): Promise<T> {
-    if (!navigator.onLine) throw new Error("Conéctate para usar el asistente. Tus ventas offline siguen disponibles.");
+    if (!navigator.onLine) throw new Error("Conéctate para usar el asistente. Tus ventas sin conexión siguen disponibles.");
     const raw = body instanceof File;
     const response = await fetch(`/api/v1/assistant${path}`, {
       method, signal: typeof signal === "function" ? signal() : signal, credentials: "include", cache: "no-store",

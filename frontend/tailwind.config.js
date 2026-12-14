@@ -94,6 +94,7 @@ export default {
       },
       fontFamily: {
         sans: ["Inter Variable", "Inter", "ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
+        display: ["Bricolage Grotesque Variable", "Inter Variable", "ui-sans-serif", "system-ui", "sans-serif"],
       },
       // Motion scale (values in styles.css). Pick the duration by how often the
       // control is touched, not by how the animation looks in isolation:

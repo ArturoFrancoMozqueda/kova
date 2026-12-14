@@ -418,7 +418,7 @@ test("mobile fiscal setup saves a pending request without claiming CFDI issuance
   await page.route("**/api/v1/integrations/readiness", (route) =>
     route.fulfill({
       json: {
-        cfdi_status: "not_connected",
+        cfdi_status: "test_connected",
         terminal_status: "not_connected",
         can_issue_cfdi: false,
         can_charge_terminal: false,
@@ -523,7 +523,7 @@ test("mobile fiscal setup saves a pending request without claiming CFDI issuance
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Datos y solicitudes fiscales", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Activar facturación", exact: true })).toHaveCount(0);
-  await expect(page.getByLabel("Ambiente fiscal")).toHaveCount(0);
+  await expect(page.getByLabel("Modo de facturación")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Terminal bancaria/ })).toHaveCount(0);
   expect(setupRequests).toEqual([]);
   await expect(
@@ -571,7 +571,7 @@ test("manager sees fiscal readiness but cannot create requests or expose recipie
   await expect(
     page.getByRole("heading", { name: "Solicitudes recientes" }),
   ).toHaveCount(0);
-  await expect(page.getByLabel("Ambiente fiscal")).toHaveCount(0);
+  await expect(page.getByLabel("Modo de facturación")).toHaveCount(0);
   expect(ownerRequests).toEqual([]);
   await noOverflow(page);
 });
@@ -785,19 +785,19 @@ test("mobile CFDI Test resumes fiscal history, corrects receiver, previews and r
       }),
   );
   await page.goto("/settings/integrations");
-  await expect(page.getByLabel("Ambiente fiscal")).toHaveValue("test");
+  await expect(page.getByLabel("Modo de facturación")).toHaveValue("test");
   await expect(page.getByText("Rechazado · Sin emitir", { exact: true })).toBeVisible();
   await expect(
-    page.getByText("Los documentos Test no tienen validez fiscal.", { exact: true }),
+    page.getByText("Los documentos del modo de prueba no tienen validez fiscal.", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Llave de organización Test")).toHaveCount(0);
   await page
     .getByRole("button", { name: "Activar facturación", exact: true })
     .click();
   await expect(
-    page.getByText("Conexión Test disponible", { exact: true }),
+    page.getByText("Modo de prueba disponible", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("4. Emisión Live · Pendiente")).toBeVisible();
+  await expect(page.getByText("4. Facturación real · Pendiente")).toBeVisible();
   await page
     .getByRole("button", { name: "Preparar emisión", exact: true })
     .click();
@@ -850,7 +850,7 @@ test("mobile CFDI Test resumes fiscal history, corrects receiver, previews and r
   ).toBeVisible();
   await expect(
     page.getByRole("listitem").filter({ has: page.getByText("Emitido · UUID confirmado", { exact: true }) })
-      .getByText("Test · Sin validez fiscal · $116.00", { exact: true }),
+      .getByText("Modo de prueba (sin validez fiscal) · $116.00", { exact: true }),
   ).toBeVisible();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Descargar XML" }).click();
@@ -929,17 +929,17 @@ test("mobile managed CFDI clears CSD inputs on failure and verifies authorizatio
   expect(await page.getByLabel("Certificado CSD (.cer)").evaluate((input: HTMLInputElement) => input.files?.length)).toBe(0);
   expect(await page.getByLabel("Llave privada CSD (.key)").evaluate((input: HTMLInputElement) => input.files?.length)).toBe(0);
   await expect(page.getByText(/upstream private payload/)).toHaveCount(0);
-  await expect(page.getByText("4. Emisión Live · Pendiente")).toBeVisible();
+  await expect(page.getByText("4. Facturación real · Pendiente")).toBeVisible();
   expect(certificateUploads).toBe(1);
   await page.getByRole("button", { name: "Revisar autorización fiscal" }).click();
   await expect(page.getByTitle("Manifiesto de autorización fiscal")).toBeVisible();
   expect(manifestRequests).toBe(1);
   await page.getByRole("button", { name: "Cerrar autorización" }).click();
-  await expect(page.getByText("4. Emisión Live · Pendiente")).toBeVisible();
+  await expect(page.getByText("4. Facturación real · Pendiente")).toBeVisible();
   await page.getByRole("button", { name: "Consultar estado de activación" }).click();
-  await expect(page.getByText("4. Emisión Live · Lista")).toBeVisible();
-  await page.getByLabel("Ambiente fiscal").selectOption("live");
-  await expect(page.getByText("Emisión Live lista", { exact: true })).toBeVisible();
+  await expect(page.getByText("4. Facturación real · Lista")).toBeVisible();
+  await page.getByLabel("Modo de facturación").selectOption("live");
+  await expect(page.getByText("Facturación real lista", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => [localStorage, sessionStorage].some((storage) => Object.values(storage).some((value) => value.includes("synthetic-csd-password"))))).toBe(false);
   await noOverflow(page);
 });

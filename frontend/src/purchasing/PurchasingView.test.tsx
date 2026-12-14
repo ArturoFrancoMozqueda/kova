@@ -1,5 +1,5 @@
 import type { CommercialAccess } from "@/auth/types";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 
@@ -11,7 +11,7 @@ vi.mock("@/catalog/api", () => ({ listProducts: vi.fn() }));
 vi.mock("./api", () => ({ listSuppliers: vi.fn(), listPurchases: vi.fn(), createSupplier: vi.fn(), createPurchase: vi.fn(), receivePurchase: vi.fn(), cancelPurchase: vi.fn() }));
 
 import { listProducts } from "@/catalog/api";
-import { listPurchases, listSuppliers, receivePurchase, createSupplier, type Supplier } from "./api";
+import { cancelPurchase, listPurchases, listSuppliers, receivePurchase, createSupplier, type Supplier } from "./api";
 import type { Product } from "@/catalog/types";
 import PurchasingView from "./PurchasingView";
 
@@ -252,4 +252,22 @@ it("draws received vs. ordered units per line and for the whole purchase", async
   expect(line).toHaveAttribute("aria-valuemax", "10");
   expect(screen.getByRole("meter", { name: "Avance de la recepción: 3 de 10 unidades" })).toBeInTheDocument();
   expect(screen.getByText("3 de 10 unidades")).toBeInTheDocument();
+});
+
+it("confirms cancelling pending units in the shared dialog instead of a browser prompt", async () => {
+  const nativeConfirm = vi.spyOn(window, "confirm");
+  vi.mocked(cancelPurchase).mockResolvedValue({} as Awaited<ReturnType<typeof cancelPurchase>>);
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Cancelar pendiente" }));
+  const dialog = await screen.findByRole("dialog", { name: "¿Cancelar las unidades pendientes?" });
+  expect(dialog).toHaveTextContent("Compra de Molino");
+  fireEvent.click(screen.getByRole("button", { name: "Conservar compra" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(cancelPurchase).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Cancelar pendiente" }));
+  const again = await screen.findByRole("dialog");
+  fireEvent.click(within(again).getByRole("button", { name: "Cancelar pendiente" }));
+  await waitFor(() => expect(cancelPurchase).toHaveBeenCalledWith("purchase-1", expect.any(String)));
+  expect(nativeConfirm).not.toHaveBeenCalled();
+  nativeConfirm.mockRestore();
 });

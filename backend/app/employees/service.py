@@ -69,7 +69,7 @@ def employee_response(db: Session, *, tenant_id: UUID, membership_id: UUID) -> d
         .first()
     )
     if row is None:
-        raise not_found("Employee not found")
+        raise not_found("No encontramos a este empleado. Actualiza la lista del equipo.")
     membership, user = row
     return {
         "membership_id": membership.id,
@@ -116,7 +116,7 @@ def invite_employee(
         .first()
     )
     if existing_membership and existing_membership.is_active:
-        raise bad_request("Employee already has access")
+        raise bad_request("Esta persona ya tiene acceso al negocio.")
 
     # Revoke any prior pending invitation for the same email so the unique
     # (tenant_id, email, status='pending') constraint stays satisfied and the
@@ -184,9 +184,9 @@ def revoke_invitation(db: Session, *, tenant_id: UUID, user_id: UUID, invitation
         .first()
     )
     if invitation is None:
-        raise not_found("Invitation not found")
+        raise not_found("No encontramos esta invitación. Pide al negocio que te envíe una nueva.")
     if invitation.status != "pending":
-        raise bad_request("Invitation is no longer pending")
+        raise bad_request("Esta invitación ya fue aceptada o cancelada.")
 
     invitation.status = "revoked"
     invitation.revoked_at = datetime.now(UTC)
@@ -211,12 +211,14 @@ def preview_invitation(db: Session, *, token: str) -> dict:
         .first()
     )
     if invitation is None:
-        raise bad_request("Invitation not found")
+        raise bad_request("No encontramos esta invitación. Pide al negocio que te envíe una nueva.")
     if invitation.status != "pending":
-        raise bad_request("Invitation no longer valid")
+        raise bad_request(
+            "Esta invitación ya no es válida. Pide al negocio que te envíe una nueva."
+        )
     expires_at = invitation.expires_at
     if expires_at is None or expires_at.replace(tzinfo=UTC) < datetime.now(UTC):
-        raise bad_request("Invitation expired")
+        raise bad_request("Esta invitación venció. Pide al negocio que te envíe una nueva.")
     tenant = tenant_repo.get_by_id(db, invitation.tenant_id)
     user = auth_repo.get_user_by_email(db, invitation.email)
     return {
@@ -244,18 +246,22 @@ def accept_invitation(
         .first()
     )
     if invitation is None:
-        raise bad_request("Invitation not found")
+        raise bad_request("No encontramos esta invitación. Pide al negocio que te envíe una nueva.")
     if invitation.status != "pending":
-        raise bad_request("Invitation no longer valid")
+        raise bad_request(
+            "Esta invitación ya no es válida. Pide al negocio que te envíe una nueva."
+        )
     expires_at = invitation.expires_at
     if expires_at is None or expires_at.replace(tzinfo=UTC) < datetime.now(UTC):
-        raise bad_request("Invitation expired")
+        raise bad_request("Esta invitación venció. Pide al negocio que te envíe una nueva.")
 
     account_reclaimed = False
     user = auth_repo.get_user_by_email(db, invitation.email)
     if user is None:
         if not body.password or len(body.password) < MIN_PASSWORD_LENGTH:
-            raise bad_request(f"Password must be at least {MIN_PASSWORD_LENGTH} characters")
+            raise bad_request(
+                f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres."
+            )
         user = auth_repo.create_user(
             db,
             email=invitation.email,
@@ -272,7 +278,9 @@ def accept_invitation(
         # password is mandatory, the address becomes verified, and every session
         # minted with the old password is revoked.
         if not body.password or len(body.password) < MIN_PASSWORD_LENGTH:
-            raise bad_request(f"Password must be at least {MIN_PASSWORD_LENGTH} characters")
+            raise bad_request(
+                f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres."
+            )
         auth_repo.update_password(db, user, auth_service.hash_password(body.password))
         auth_repo.set_email_verified(db, user)
         auth_repo.revoke_all_sessions(db, user.id)
@@ -330,7 +338,7 @@ def update_employee_role(
         .first()
     )
     if membership is None:
-        raise not_found("Employee not found")
+        raise not_found("No encontramos a este empleado. Actualiza la lista del equipo.")
 
     # Granting owner, or touching an existing owner's role, is owner-only.
     if (body.role == "owner" or membership.role == "owner") and actor_role != "owner":
@@ -371,9 +379,9 @@ def deactivate_employee(
         .first()
     )
     if membership is None:
-        raise not_found("Employee not found")
+        raise not_found("No encontramos a este empleado. Actualiza la lista del equipo.")
     if membership.user_id == user_id:
-        raise bad_request("You cannot deactivate your own access")
+        raise bad_request("No puedes desactivar tu propio acceso.")
 
     # Only an owner can remove another owner, and never the last one.
     if membership.role == "owner":
