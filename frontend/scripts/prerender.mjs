@@ -35,7 +35,7 @@ function buildLandingStructuredData() {
         "@id": `${CANONICAL_ORIGIN}/#organization`,
         name: "Kova",
         url: `${CANONICAL_ORIGIN}/`,
-        logo: `${CANONICAL_ORIGIN}/icons/pwa-512.svg`,
+        logo: `${CANONICAL_ORIGIN}/icons/pwa-512.png`,
         email: "soporte@kovasuite.com",
         areaServed: "MX",
       },
@@ -71,14 +71,14 @@ const ROUTES = [
     path: "/privacy",
     out: "privacy/index.html",
     moduleKey: "src/routes/LegalPage.tsx",
-    title: "Aviso de privacidad · kova",
+    title: "Aviso de privacidad · Kova",
     description: "Aviso de privacidad de Kova: qué datos tratamos y cómo los protegemos.",
     assert: "Aviso de privacidad",
   },
   {
     path: "/terms",
     out: "terms/index.html",
-    title: "Términos y condiciones · kova",
+    title: "Términos y condiciones · Kova",
     description: "Términos y condiciones del servicio Kova.",
     assert: "Términos",
     moduleKey: "src/routes/LegalPage.tsx",
@@ -86,7 +86,7 @@ const ROUTES = [
   {
     path: "/seguridad",
     out: "seguridad/index.html",
-    title: "Seguridad · kova",
+    title: "Seguridad · Kova",
     description: "Cómo Kova protege tus datos y los de tu negocio.",
     assert: "Cómo protegemos tu negocio",
     moduleKey: "src/routes/LegalPage.tsx",
@@ -94,8 +94,8 @@ const ROUTES = [
   {
     path: "/cookies",
     out: "cookies/index.html",
-    title: "Política de cookies · kova",
-    description: "Política de cookies de Kova: qué cookies usamos y cómo gestionarlas.",
+    title: "Política de cookies · Kova",
+    description: "Política de cookies de Kova: qué guardamos en tu navegador y cómo controlarlo.",
     assert: "cookies",
     moduleKey: "src/routes/LegalPage.tsx",
   },
@@ -233,6 +233,26 @@ function injectHead(html, { path, title, description, structuredData, preloadIma
   return out;
 }
 
+// SOURCE_DATE_EPOCH (seconds) keeps reproducible builds deterministic; otherwise
+// the build date is the publication date of this landing.
+function buildDate(env = process.env, now = new Date()) {
+  const epoch = Number(env.SOURCE_DATE_EPOCH);
+  const date = Number.isFinite(epoch) && epoch > 0 ? new Date(epoch * 1000) : now;
+  return date.toISOString().slice(0, 10);
+}
+
+function stampSitemapLastmod() {
+  const sitemapPath = resolve(dist, "sitemap.xml");
+  const sitemap = readFileSync(sitemapPath, "utf8");
+  const lastmod = /<lastmod>[^<]*<\/lastmod>/g;
+  if (!sitemap.includes("<lastmod>")) {
+    throw new Error("prerender: dist/sitemap.xml has no <lastmod> to stamp.");
+  }
+  const date = buildDate();
+  writeFileSync(sitemapPath, sitemap.replace(lastmod, `<lastmod>${date}</lastmod>`), "utf8");
+  console.log(`prerender: sitemap.xml lastmod ${date}`);
+}
+
 async function main() {
   const shellPath = resolve(dist, "index.html");
   // Every written page (app-shell included) preloads the two critical fonts.
@@ -293,7 +313,11 @@ async function main() {
     console.log(`prerender: wrote ${route.out} (${route.path})`);
   }
 
-  // 3) Sanity: app-shell stays empty so app routes never flash landing markup.
+  // 3) Stamp sitemap.xml with the build date so `lastmod` follows each
+  //    published landing instead of a hand-edited date in public/.
+  stampSitemapLastmod();
+
+  // 4) Sanity: app-shell stays empty so app routes never flash landing markup.
   const writtenShell = readFileSync(resolve(dist, "app-shell.html"), "utf8");
   if (!writtenShell.includes(ROOT_MARKER)) {
     throw new Error("prerender: app-shell.html must keep an empty #root.");

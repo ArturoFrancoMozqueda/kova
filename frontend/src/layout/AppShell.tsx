@@ -10,6 +10,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { copy } from "@/i18n/messages";
 import { useAuth } from "@/auth/useAuth";
 import { useFeature } from "@/auth/useFeature";
+import { hasFiscalConnection, type Readiness } from "@/integrations/api";
 import {
   APPOINTMENTS_OPERATE_PERMISSION,
   BILLING_VIEW_PERMISSION,
@@ -141,6 +142,11 @@ export default function AppShell() {
     ? `${assistantIdentity}:${branchId}` : null;
   const [channelsAvailableFor, setChannelsAvailableFor] = useState<string | null>(null);
   const readChannel = useOperationsRequest("/api/v1/messaging/readiness", { tenantId, userId, branchId });
+  // Invoice requests only appear for a business with a fiscal (CFDI) connection.
+  const fiscalIdentity = assistantIdentity && isOnline && !commercialBlocked && !pinSession ? assistantIdentity : null;
+  const readFiscal = useOperationsRequest("/api/v1/integrations/readiness", { tenantId, userId, branchId });
+  const [invoiceRequestsAvailableFor, setInvoiceRequestsAvailableFor] = useState<string | null>(null);
+  const invoiceRequestsAvailable = fiscalIdentity !== null && invoiceRequestsAvailableFor === fiscalIdentity;
   const loadingViewName = (() => {
     const path = location.pathname;
     if (path.startsWith("/customers")) return "Clientes";
@@ -154,12 +160,12 @@ export default function AppShell() {
     if (path.startsWith("/crm")) return "Oportunidades";
     if (path.startsWith("/quotes")) return "Cotizaciones";
     if (path.startsWith("/automations")) return "Reglas de tareas";
-    if (path.startsWith("/reconciliation")) return "Conciliación de depósitos";
+    if (path.startsWith("/reconciliation")) return copy.nav.reconciliation;
     if (path.startsWith("/replenishment")) return "Reposición";
     if (path.startsWith("/settings/public-catalog")) return "Catálogo público";
     if (path.startsWith("/settings/channels")) return copy.nav.channels;
     if (path.startsWith("/purchasing")) return "Compras y proveedores";
-    if (path.startsWith("/settings/integrations")) return copy.nav.integrations;
+    if (path.startsWith("/settings/integrations")) return invoiceRequestsAvailable ? copy.nav.integrations : copy.nav.fiscalData;
     if (path.startsWith("/register") || path === "/caja") return copy.register.title;
     if (path.startsWith("/shifts") || path === "/turnos") return copy.shiftView.title;
     if (path.startsWith("/catalog") || path === "/catalogo") return copy.catalog.title;
@@ -198,6 +204,20 @@ export default function AppShell() {
     return () => { active = false; };
   }, [channelsIdentity, readChannel]);
 
+  useEffect(() => {
+    setInvoiceRequestsAvailableFor(null);
+    if (!fiscalIdentity) return;
+    let active = true;
+    void readFiscal<Pick<Readiness, "cfdi_status">>()
+      .then(readiness => {
+        if (active && hasFiscalConnection(readiness.cfdi_status)) {
+          setInvoiceRequestsAvailableFor(fiscalIdentity);
+        }
+      })
+      .catch(() => { /* Optional navigation never blocks the rest of the workspace. */ });
+    return () => { active = false; };
+  }, [fiscalIdentity, readFiscal]);
+
   const sessionPermissions: Record<string, boolean> = {
     [REPORTS_VIEW_ALL_PERMISSION]: usePermission(REPORTS_VIEW_ALL_PERMISSION),
     [BILLING_VIEW_PERMISSION]: usePermission(BILLING_VIEW_PERMISSION),
@@ -219,6 +239,7 @@ export default function AppShell() {
     marginReportsEnabled,
     customerOrdersEnabled,
     channelsAvailable: channelsIdentity !== null && channelsAvailableFor === channelsIdentity,
+    invoiceRequestsAvailable,
   }).filter((item) => !pinSession || !PASSWORD_ONLY_PATHS.has(item.to));
   const operationNavItems = ["/register", "/dashboard", "/operations-queue", "/customers", "/orders", "/shifts", "/pedidos", "/appointments"]
     .flatMap(path => filteredNavItems.filter(item => item.to === path && item.group === "operation"));

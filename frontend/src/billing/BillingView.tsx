@@ -65,17 +65,91 @@ function BillingStatusBanner({
   );
 }
 
-// Days-aware grace copy so the owner sees how long they have to fix billing.
-// Returns null when no grace date is set (fall back to the static banner).
-function pastDueGraceUrgency(graceEndsAt: string | null): string | null {
-  if (!graceEndsAt) return null;
-  const ms = new Date(graceEndsAt).getTime() - Date.now();
-  // Grace already passed (or unparseable) → no urgency copy; the caller falls
-  // back to the static "recupera la suscripción" banner.
-  if (Number.isNaN(ms) || ms <= 0) return null;
-  const days = Math.ceil(ms / (24 * 60 * 60 * 1000));
-  if (days <= 1) return copy.billingBanner.pastDueGraceBodyLastDay;
-  return copy.billingBanner.pastDueGraceBodyWithDays(days);
+// Remaining grace as a plain duration ("1 día y 6 horas"), never a raw timestamp.
+function graceRemainingLabel(ms: number): string {
+  if (ms < 3_600_000) return "menos de una hora";
+  const totalHours = Math.floor(ms / 3_600_000);
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  const parts = [
+    days > 0 ? `${days} día${days === 1 ? "" : "s"}` : null,
+    hours > 0 ? `${hours} hora${hours === 1 ? "" : "s"}` : null,
+  ].filter(Boolean);
+  return parts.join(" y ");
+}
+
+// One recovery card for a failed subscription charge: what happened, how long
+// the business keeps operating, and the single next step.
+function PaymentFailedCard({
+  graceEndsAt,
+  canManageBilling,
+  portalAvailable,
+  portalBusy,
+  emailVerified,
+  onUpdatePaymentMethod,
+}: {
+  graceEndsAt: string | null;
+  canManageBilling: boolean;
+  portalAvailable: boolean;
+  portalBusy: boolean;
+  emailVerified: boolean;
+  onUpdatePaymentMethod: () => void;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const deadline = graceEndsAt ? new Date(graceEndsAt).getTime() : Number.NaN;
+  const remaining = deadline - now;
+  const known = !Number.isNaN(deadline);
+  const expired = known && remaining <= 0;
+  const body = !known
+    ? copy.billingView.pastDueBanner
+    : expired
+      ? copy.billingView.paymentFailedExpired
+      : copy.billingView.paymentFailedCountdown(graceRemainingLabel(remaining));
+  return (
+    <section
+      aria-labelledby="payment-failed-title"
+      className={cn("rounded-kova-md border p-4 sm:p-5 animate-fade-in", BANNER_TONES[expired || !known ? "destructive" : "warning"])}
+    >
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 shrink-0 [&_svg]:h-5 [&_svg]:w-5"><AlertTriangle /></span>
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="space-y-1">
+            <h2 id="payment-failed-title" className="text-base font-semibold text-foreground">{copy.billingView.paymentFailedTitle}</h2>
+            <p className="text-sm text-foreground">{body}</p>
+            {known && (
+              <p className="text-sm text-muted-foreground">
+                {copy.billingView.paymentFailedDeadline}: <span className="font-medium text-foreground">{formatDate(graceEndsAt)}</span>
+              </p>
+            )}
+          </div>
+          {canManageBilling && (portalAvailable ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+              <Button disabled={portalBusy || !emailVerified} onClick={onUpdatePaymentMethod}>
+                {portalBusy
+                  ? <><Loader2 className="h-4 w-4 animate-spin" />{copy.billingView.openingPaymentMethod}</>
+                  : <><ExternalLink className="h-4 w-4" />{copy.billingView.updatePaymentMethod}</>}
+              </Button>
+              <a className="inline-flex min-h-11 items-center text-sm font-medium text-kova-blue underline" href={SUPPORT_MAILTO}>
+                {copy.billingView.paymentFailedHelp}
+              </a>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">{copy.billingView.paymentFailedNoPortal}</p>
+              <a className={buttonVariants()} href={SUPPORT_MAILTO}>{copy.billingView.checkoutSupport}</a>
+            </div>
+          ))}
+          {canManageBilling && portalAvailable && !emailVerified && (
+            <p className="text-xs text-muted-foreground">{copy.emailVerification.blockedCheckout}</p>
+          )}
+        </div>
+      </div>
+    </section>
+  );
 }
 
 type LoadState =
@@ -93,7 +167,13 @@ const statusLabels: Record<string, string> = {
   past_due: copy.billingView.statusPastDue,
   canceled: copy.billingView.statusCanceled,
   unpaid: copy.billingView.statusUnpaid,
+  incomplete_expired: copy.billingView.statusIncompleteExpired,
+  paused: copy.billingView.statusPaused,
 };
+
+function subscriptionStatusLabel(status: string): string {
+  return statusLabels[status] ?? copy.billingView.statusUnknown;
+}
 
 const statusVariants: Record<string, "success" | "warning" | "destructive" | "secondary"> = {
   active: "success",
@@ -102,6 +182,8 @@ const statusVariants: Record<string, "success" | "warning" | "destructive" | "se
   canceled: "destructive",
   unpaid: "destructive",
   incomplete: "warning",
+  incomplete_expired: "destructive",
+  paused: "warning",
 };
 
 function formatPlanPrice(plan: BillingSubscription["plan"]): string {
@@ -240,7 +322,7 @@ function accessStatusLabel(billing: BillingSubscription): string {
   }
   if (billing.access.reason === "signup_trial") return copy.billingView.trialAccess;
   if (billing.subscription) {
-    return statusLabels[billing.subscription.status] ?? billing.subscription.status;
+    return subscriptionStatusLabel(billing.subscription.status);
   }
   return copy.billingView.noSubscription;
 }
@@ -597,15 +679,14 @@ export default function BillingView() {
           )}
 
           {loadState.billing.subscription?.status === "past_due" && (
-            <BillingStatusBanner
-              tone="warning"
-              icon={<AlertTriangle />}
-              body={
-                pastDueGraceUrgency(loadState.billing.access.grace_period_ends_at ??
-                  loadState.billing.subscription.grace_period_ends_at) ??
-                copy.billingView.pastDueBanner
-              }
-              bodyClassName="text-warning-foreground"
+            <PaymentFailedCard
+              graceEndsAt={loadState.billing.access.grace_period_ends_at ??
+                loadState.billing.subscription.grace_period_ends_at ?? null}
+              canManageBilling={canManageBilling}
+              portalAvailable={Boolean(loadState.billing.portal_available)}
+              portalBusy={actionState === "portal"}
+              emailVerified={emailVerified}
+              onUpdatePaymentMethod={() => void openBillingPortal()}
             />
           )}
 
@@ -643,7 +724,7 @@ export default function BillingView() {
                         ? "destructive" : statusVariants[loadState.billing.subscription.status] ?? "secondary"}>
                         {loadState.billing.access.reason === "verification_required"
                           ? copy.billingView.verificationPending
-                          : statusLabels[loadState.billing.subscription.status] ?? loadState.billing.subscription.status}
+                          : subscriptionStatusLabel(loadState.billing.subscription.status)}
                       </Badge>
                     </h2>
                     <p className="text-xs text-muted-foreground">
@@ -732,7 +813,7 @@ export default function BillingView() {
                       ? "Caja e inventario, más compras, análisis del negocio, lealtad y seguimiento comercial."
                       : "Caja, inventario, turnos, cortes, recibos y resumen de ventas para la operación diaria."}</p>
                     {selectedPlan.limits.branches != null && <p className="text-sm text-muted-foreground">Incluye {selectedPlan.limits.branches} sucursal{selectedPlan.limits.branches === 1 ? "" : "es"}.</p>}
-                    {selectedPlan.limits.product_image_bytes !== null && <p className="text-sm text-muted-foreground">Fotos de productos: hasta {selectedPlan.limits.product_image_bytes >= 1_073_741_824 ? `${selectedPlan.limits.product_image_bytes / 1_073_741_824} GiB` : `${selectedPlan.limits.product_image_bytes / 1_000_000} MB`} de archivos originales.</p>}
+                    {selectedPlan.limits.product_image_bytes !== null && <p className="text-sm text-muted-foreground">Fotos de productos: hasta {selectedPlan.limits.product_image_bytes >= 1_073_741_824 ? `${selectedPlan.limits.product_image_bytes / 1_073_741_824} GB` : `${selectedPlan.limits.product_image_bytes / 1_000_000} MB`} de archivos originales.</p>}
                     <p className="text-sm text-muted-foreground">Las condiciones y la confirmación del cobro se muestran en Stripe antes de pagar.</p>
                   </div> : <p className="text-sm text-muted-foreground">Selecciona un plan antes de continuar al pago.</p>}
                 </section>
@@ -754,10 +835,10 @@ export default function BillingView() {
               {canManageBilling ? (
                 <>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  {loadState.billing.portal_available && <Button variant="outline" disabled={actionState === "portal" || !emailVerified} onClick={() => void openBillingPortal()}>
+                  {loadState.billing.portal_available && loadState.billing.subscription?.status !== "past_due" && <Button variant="outline" disabled={actionState === "portal" || !emailVerified} onClick={() => void openBillingPortal()}>
                     <ExternalLink className="h-4 w-4" />{actionState === "portal" ? "Abriendo suscripción…" : "Administrar suscripción"}
                   </Button>}
-                  {needsPaymentRecovery(loadState.billing) ? (
+                  {loadState.billing.subscription?.status === "past_due" ? null : needsPaymentRecovery(loadState.billing) ? (
                     <div className="space-y-2">
                       <p className="text-sm text-muted-foreground">{loadState.billing.access.reason === "verification_required"
                         ? copy.billingView.verificationRequiredBody : copy.billingView.paymentRecoveryBody}</p>

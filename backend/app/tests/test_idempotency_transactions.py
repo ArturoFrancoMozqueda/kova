@@ -82,7 +82,7 @@ def test_expired_key_replays_winning_response_without_repeating_effect(
         with pytest.raises(HTTPException) as exc_info:
             service.claim(db, tenant_id=idempotency_tenant, key=key, request_hash="second")
         assert exc_info.value.status_code == 400
-        assert "different request body" in str(exc_info.value.detail)
+        assert "ya se registró con otros datos" in str(exc_info.value.detail)
 
     with owner_engine.connect() as conn:
         row = conn.execute(

@@ -9,7 +9,7 @@ def money(value: Decimal | int | str) -> Decimal:
 
 def line_total(unit_price: Decimal, quantity: int) -> Decimal:
     if quantity <= 0:
-        raise ValueError("Quantity must be positive")
+        raise ValueError("La cantidad debe ser mayor que cero.")
     return money(unit_price * Decimal(quantity))
 
 

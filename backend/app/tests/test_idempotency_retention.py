@@ -101,7 +101,7 @@ def test_expired_markers_never_duplicate_order_refund_or_cash_effects(client, db
         },
     )
     assert changed_order.status_code == 400
-    assert "different request body" in changed_order.text
+    assert "ya se registró con otros datos" in changed_order.text
 
     cash_key = f"retention-cash-{uuid4().hex}"
     cash_url = f"/api/v1/shifts/{shift.json()['id']}/cash-movements"

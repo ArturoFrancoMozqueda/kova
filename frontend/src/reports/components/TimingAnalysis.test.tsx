@@ -6,7 +6,7 @@ import { makeStory } from "../__fixtures__/story";
 import { DaypartsPanel, TopHoursPanel } from "./TimingAnalysis";
 
 describe("DaypartsPanel", () => {
-  it.each([[1, "1 orden"], [2, "2 órdenes"]] as const)(
+  it.each([[1, "1 venta"], [2, "2 ventas"]] as const)(
     "uses the correct order count for a block with %i orders",
     (count, expected) => {
       const row = makeStory().sales_by_daypart[1]!;
@@ -57,9 +57,9 @@ it("shows five zero-net tickets alongside the other two completed tickets", () =
     ],
   })} previousStory={null} />);
   expect(screen.getByText("$0.00 netos")).toBeVisible();
-  expect(screen.getByText("5 órdenes · Ticket promedio neto $0.00")).toBeVisible();
-  expect(screen.getByText("77% del total · 1 orden · $128.00")).toBeVisible();
-  expect(screen.getByText("23% del total · 1 orden · $38.00")).toBeVisible();
+  expect(screen.getByText("5 ventas · Ticket promedio neto $0.00")).toBeVisible();
+  expect(screen.getByText("77% del total · 1 venta · $128.00")).toBeVisible();
+  expect(screen.getByText("23% del total · 1 venta · $38.00")).toBeVisible();
   expect(screen.queryByText("Sin operaciones")).not.toBeInTheDocument();
   expect(screen.getAllByRole("meter")).toHaveLength(2);
 });
@@ -70,7 +70,7 @@ it("preserves negative net amounts and counts without an invalid percentage mete
     net_sales: "-10.00", order_count: 2, average_ticket: "-5.00", sales_share_pct: -10,
   }] })} previousStory={null} />);
   expect(screen.getByText("-$10.00 netos")).toBeVisible();
-  expect(screen.getByText("2 órdenes · Ticket promedio neto -$5.00")).toBeVisible();
+  expect(screen.getByText("2 ventas · Ticket promedio neto -$5.00")).toBeVisible();
   expect(screen.queryByRole("meter")).not.toBeInTheDocument();
   expect(screen.queryByText("Sin operaciones")).not.toBeInTheDocument();
 });
@@ -81,5 +81,5 @@ it("distinguishes an empty block from completed tickets with zero net sales", ()
     net_sales: "0.00", order_count: 0, average_ticket: "0.00", sales_share_pct: 0,
   }] })} previousStory={null} />);
   expect(screen.getByText("Sin operaciones")).toBeVisible();
-  expect(screen.queryByText(/órdenes/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/\d+ ventas/)).not.toBeInTheDocument();
 });

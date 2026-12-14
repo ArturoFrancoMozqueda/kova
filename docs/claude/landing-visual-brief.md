@@ -1,5 +1,12 @@
 # Brief visual y UX — Landing "Una venta lo mueve todo"
 
+> **Actualización 13 de diciembre de 2026:** el negocio ficticio del demo se llama **Café Ejemplo**
+> (`frontend/src/landing/demo/demoBusiness.ts`, copy `landing.demoBusiness`). Sweet Home es un
+> negocio real que firma un testimonio, así que ya no se usa como nombre del demo; las menciones
+> históricas de abajo se refieren a este mismo negocio ficticio. Los pilares suman "Recetas,
+> producción y costo real" (todos los planes, ADR-040). Las capturas de `public/showcase/current/`
+> deben regenerarse con `frontend/scripts/capture-landing.mjs` para mostrar el nombre nuevo.
+
 > **Actualización 18 de noviembre de 2026:** el hero abre con “Toda tu operación,
 > más fácil.”. El mensaje conecta ventas, inventario, pedidos, compras, clientes
 > y equipo con menos trabajo manual y más claridad para dirigir el negocio. Esa
@@ -88,7 +95,7 @@
 > comparte presentación con el producto; Inventario, Turnos y Reportes usan
 > capturas reales sanitizadas. `KovaShowcase` concentra la historia y
 > `SaleStory` ya no se monta para evitar duplicación. Consulta
-> `frontend/public/showcase/README.md` para el flujo de captura actual.
+> `frontend/scripts/showcase-captures.md` para el flujo de captura actual.
 
 > Documento de especificación para implementación. No es código final.
 > Estrategia aprobada: landing product-led y visual-first donde el usuario entiende Kova viendo una venta de $186 de **Sweet Home** propagarse por POS → Inventario → Caja → Reportes.
@@ -278,13 +285,13 @@ Convención: todos los componentes nuevos viven en `frontend/src/landing/` (p. e
 
 ## 3. Sweet Home Demo Data Contract
 
-Única fuente de verdad. Implementar después como constantes TS en `frontend/src/landing/demo/sweetHome.ts`. Montos en pesos MXN (formatear con `formatMoney` de `orders/format.ts`).
+Única fuente de verdad. Constantes TS en `frontend/src/landing/demo/demoBusiness.ts`. Montos en pesos MXN (formatear con `formatMoney` de `orders/format.ts`).
 
 ### business
 
 | Campo | Valor |
 |---|---|
-| name | Sweet Home |
+| name | Café Ejemplo |
 | tagline | Cafetería & Repostería |
 | timezone display | hora local del negocio (no mostrar TZ en landing) |
 

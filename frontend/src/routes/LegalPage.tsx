@@ -1,9 +1,22 @@
-import { useEffect } from "react";
+import { useEffect, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
+import {
+  Building2,
+  CreditCard,
+  DatabaseBackup,
+  Download,
+  KeyRound,
+  WifiOff,
+  type LucideIcon,
+} from "lucide-react";
 import Logo from "@/components/brand/Logo";
 import { SUPPORT_EMAIL } from "@/lib/support";
 
 const PROVIDER_TRADE_NAME = "Kovasuite";
+// Versión y fecha comunes del Aviso de privacidad, los Términos y la Política
+// de cookies. Cambiarlas juntas cuando cambie cualquiera de los tres textos.
+const LEGAL_VERSION = "1.4";
+const LEGAL_UPDATED = "13 de diciembre de 2026";
 
 type LegalPageProps = {
   variant: "privacy" | "terms" | "security" | "cookies";
@@ -12,6 +25,19 @@ type LegalPageProps = {
 type SectionContent = {
   heading: string;
   body: string[];
+  table?: {
+    caption: string;
+    columns: string[];
+    rows: string[][];
+  };
+};
+
+type CardIcon = "separate" | "passwords" | "backups" | "payments" | "offline" | "export";
+
+type CardContent = {
+  icon: CardIcon;
+  title: string;
+  body: string;
 };
 
 type VariantContent = {
@@ -19,16 +45,29 @@ type VariantContent = {
   title: string;
   intro: string;
   lastUpdated: string;
+  /** Resumen para el dueño, antes de las secciones. */
+  cards?: CardContent[];
   sections: SectionContent[];
+  /** Detalle técnico plegado al final. */
+  details?: { summary: string; sections: SectionContent[] };
+};
+
+const CARD_ICONS: Record<CardIcon, LucideIcon> = {
+  separate: Building2,
+  passwords: KeyRound,
+  backups: DatabaseBackup,
+  payments: CreditCard,
+  offline: WifiOff,
+  export: Download,
 };
 
 const content: Record<LegalPageProps["variant"], VariantContent> = {
   privacy: {
-    eyebrow: "Legal · Versión 1.3",
+    eyebrow: `Legal · Versión ${LEGAL_VERSION}`,
     title: "Aviso de privacidad integral",
     intro:
       "Este aviso describe qué datos personales tratamos al prestar el servicio, para qué los utilizamos y cómo solicitar su acceso, corrección o eliminación. Incluye el tratamiento asociado a WhatsApp cuando un negocio autoriza esa conexión.",
-    lastUpdated: "18 de noviembre de 2026",
+    lastUpdated: LEGAL_UPDATED,
     sections: [
       {
         heading: "I. Propósito de este documento",
@@ -45,29 +84,29 @@ const content: Record<LegalPageProps["variant"], VariantContent> = {
       {
         heading: "III. Datos personales que se recaban",
         body: [
-          "2.1 Datos de identificación y contacto:",
+          "3.1 Datos de identificación y contacto:",
           "• Correo electrónico.",
           "• Nombre del negocio.",
           "• Contraseña.",
-          "2.2 Datos financieros y de pago:",
+          "3.2 Datos financieros y de pago:",
           "• Datos de medios de pago (tarjeta de crédito/débito procesados por proveedores certificados PCI-DSS).",
           "• Historial de transacciones comerciales dentro de la plataforma.",
-          "2.3 Datos técnicos y de uso:",
+          "3.3 Datos técnicos y de uso:",
           "• Dirección IP.",
           "• Navegador.",
-          "• Datos de uso y analytics de la plataforma.",
-          "• Cookies (ver Política de Cookies).",
-          "2.4 Contenido generado por el usuario:",
+          "• Datos de uso de la plataforma, medidos por Kova para mejorar el servicio.",
+          "• Cookies y almacenamiento del navegador (ver Política de cookies).",
+          "3.4 Contenido generado por el usuario:",
           "• Imágenes y fotografías de productos subidas voluntariamente.",
           "• Catálogos, inventarios y descripciones de productos.",
           "• Registros de ventas, reportes y datos operacionales del negocio.",
-          "2.5 Datos de la conexión con WhatsApp y Meta, cuando el negocio la autoriza:",
+          "3.5 Datos de la conexión con WhatsApp y Meta, cuando el negocio la autoriza:",
           "• Identificadores de la cuenta de WhatsApp del negocio y del número comercial autorizado, estado de la conexión y permisos de atención.",
           "• Números de contacto, texto de mensajes recibidos y borradores o respuestas del negocio, identificadores y tipos de mensaje, fechas y estados de envío, entrega o lectura que Meta comunique.",
           "• Credenciales de autorización de la conexión, almacenadas cifradas en el servidor. Los códigos temporales de autorización se usan para completar la conexión y no forman parte de la exportación del negocio.",
           "• Si el dueño autoriza conservar su número en WhatsApp Business mediante coexistencia: contactos e historial de la cuenta comercial que Meta permita compartir, y mensajes enviados desde la app del celular para reflejarlos en la bandeja de Kova. El dueño puede rechazar compartir el historial en Meta.",
           "La integración sólo recibe los datos de la cuenta comercial autorizada que Meta entregue; no accede a otras cuentas del teléfono ni descarga imágenes, audios, videos o documentos recibidos por WhatsApp. Puede conservar el tipo de un mensaje sin guardar su archivo.",
-          "2.6 Datos que no solicitamos de forma obligatoria para crear una cuenta:",
+          "3.6 Datos que no solicitamos de forma obligatoria para crear una cuenta:",
           "• Datos biométricos.",
           "• Datos de salud.",
           "• Orientación sexual, religión, opiniones políticas u origen racial.",
@@ -79,14 +118,14 @@ const content: Record<LegalPageProps["variant"], VariantContent> = {
       {
         heading: "IV. Finalidades del tratamiento",
         body: [
-          "3.1 Finalidades primarias (necesarias para la relación contractual):",
+          "4.1 Finalidades primarias (necesarias para la relación contractual):",
           "1. Crear, verificar y administrar la cuenta del usuario en la plataforma Kova.",
           "2. Enviar correos transaccionales (verificación, facturación, recuperación de cuenta).",
           "3. Enviar notificaciones técnicas, actualizaciones de servicio y alertas de seguridad.",
           "4. Dar atención a solicitudes de soporte técnico y servicio al cliente.",
           "5. Cumplir obligaciones legales, fiscales o regulatorias aplicables.",
           "6. Cuando el negocio autorice WhatsApp: conectar su cuenta y número comercial, recibir conversaciones, permitir respuestas confirmadas por su personal autorizado y consultar los estados de entrega. Los mensajes de este flujo no se utilizan para publicidad, venta de datos ni entrenamiento de modelos de inteligencia artificial.",
-          "3.2 Finalidades secundarias (puede revocar en cualquier momento):",
+          "4.2 Finalidades secundarias (puede revocar en cualquier momento):",
           "7. Enviar comunicaciones de marketing, novedades y promociones de Kova.",
           "8. Realizar encuestas de satisfacción y estudios de mercado.",
           "9. Analizar el uso de la plataforma para mejorar funcionalidades.",
@@ -102,7 +141,7 @@ const content: Record<LegalPageProps["variant"], VariantContent> = {
           "• RECTIFICACIÓN: Corregir datos inexactos o incompletos.",
           "• CANCELACIÓN: Solicitar la eliminación de sus datos cuando no sean necesarios.",
           "• OPOSICIÓN: Oponerse al tratamiento de sus datos para finalidades secundarias.",
-          "• PORTABILIDAD (principio GDPR aplicable): Recibir sus datos en formato estructurado.",
+          "• PORTABILIDAD: Recibir sus datos en formato estructurado.",
           "• REVOCACIÓN DEL CONSENTIMIENTO: Retirar su consentimiento para tratamientos no esenciales.",
           `Puede descargar los datos de su negocio y programar la eliminación de su cuenta desde Configuración. También puede ejercer sus derechos enviando una solicitud a ${SUPPORT_EMAIL} con asunto “Derechos ARCO” indicando: nombre completo, descripción del derecho a ejercer, documentación que acredite su identidad, y el dato o tratamiento sobre el que ejerce el derecho. Responderemos en un plazo máximo de 20 días hábiles conforme a la LFPDPPP.`,
         ],
@@ -150,11 +189,11 @@ const content: Record<LegalPageProps["variant"], VariantContent> = {
     ],
   },
   terms: {
-    eyebrow: "Legal · Versión 1.3",
+    eyebrow: `Legal · Versión ${LEGAL_VERSION}`,
     title: "Términos y condiciones de uso",
     intro:
       "Estos términos explican las condiciones para usar Kova, contratar una suscripción y administrar los datos de tu negocio. Revísalos antes de crear tu cuenta o confirmar un pago. Los acuerdos particulares vigentes y los derechos que la ley te reconoce conservan su alcance.",
-    lastUpdated: "18 de noviembre de 2026",
+    lastUpdated: LEGAL_UPDATED,
     sections: [
       {
         heading: "1. Prestador, servicio y personas usuarias",
@@ -189,7 +228,6 @@ const content: Record<LegalPageProps["variant"], VariantContent> = {
           "Los recibos de venta de Kova no son facturas ni CFDI. Puedes configurar una tasa de impuesto adicional para la venta; Kova no determina IVA o IEPS por producto ni sustituye tu proceso fiscal o contable. La oferta inicial no incluye emisión de CFDI ni una terminal bancaria integrada.",
           "La caja sin conexión requiere preparar el catálogo y abrir el turno con conexión, además de una sesión y acceso comercial vigentes. Algunas funciones necesitan internet. Conserva las ventas pendientes hasta que la aplicación confirme su sincronización; borrar el almacenamiento del navegador o perder el dispositivo puede impedir su recuperación.",
           "La impresión usa el navegador y el controlador del equipo. La compatibilidad de impresoras, lectores, cajones y otros dispositivos debe comprobarse con el modelo concreto antes de incorporarlos a tu operación.",
-          "Kova se ofrece en una etapa beta controlada con acompañamiento. No existe un SLA formal de disponibilidad o resolución durante esta etapa.",
         ],
       },
       {
@@ -232,7 +270,7 @@ const content: Record<LegalPageProps["variant"], VariantContent> = {
         body: [
           "Debes usar el servicio para actividades lícitas. Está prohibido intentar acceder a otros negocios, eludir controles de seguridad o permisos, introducir software malicioso, sobrecargar deliberadamente el servicio, infringir derechos de terceros o tratar datos sin las autorizaciones necesarias.",
           "La disponibilidad puede depender de conectividad, dispositivos, mantenimiento y proveedores externos. Atendemos los incidentes conforme al alcance contratado y a las obligaciones aplicables; la referencia a terceros o a fallas de red no constituye una exoneración general de responsabilidad.",
-          "Los mantenimientos programados que impliquen interrupciones se comunicarán con al menos 24 horas de anticipación, salvo emergencias técnicas. Durante la beta no se garantiza disponibilidad ininterrumpida ni un tiempo máximo de resolución.",
+          "Los mantenimientos programados que impliquen interrupciones se comunicarán con al menos 24 horas de anticipación, salvo emergencias técnicas. Si un incidente impide operar a tu negocio, te lo comunicaremos.",
         ],
       },
       {
@@ -249,8 +287,8 @@ const content: Record<LegalPageProps["variant"], VariantContent> = {
       {
         heading: "11. Soporte y comunicación",
         body: [
-          `El correo público de soporte es ${SUPPORT_EMAIL}. Las respuestas de atención pueden llegar desde posprojectsupport@gmail.com.`,
-          "El horario publicado es de lunes a viernes, de 9:00 a 19:00, hora de Ciudad de México. Los incidentes que impiden operar tienen prioridad; no se promete un plazo fijo de respuesta o resolución ni atención permanente durante la beta.",
+          `El canal de soporte es ${SUPPORT_EMAIL}.`,
+          "El horario de atención es de lunes a viernes, de 9:00 a 19:00, hora de Ciudad de México. Los incidentes que impiden operar tienen prioridad.",
           "Los reportes de errores, acceso indebido o contenido contrario a estas condiciones se reciben por ese canal. Al reportar un problema, comparte sólo el contexto necesario y evita datos sensibles o información de terceros que no sea indispensable.",
         ],
       },
@@ -282,126 +320,252 @@ const content: Record<LegalPageProps["variant"], VariantContent> = {
     eyebrow: "Seguridad",
     title: "Cómo protegemos tu negocio",
     intro:
-      "Kova maneja la operación de tu PyME: ventas, inventario, turnos, y datos de tus clientes. Esta página explica con honestidad cómo cuidamos esa información durante la beta y qué puedes esperar de nosotros.",
-    lastUpdated: "18 de noviembre de 2026",
+      "Kova guarda la operación de tu negocio: ventas, inventario, turnos y datos de tus clientes. Así cuidamos esa información y esto puedes esperar de nosotros.",
+    lastUpdated: LEGAL_UPDATED,
+    cards: [
+      {
+        icon: "separate",
+        title: "Tu información, separada",
+        body: "Cada negocio sólo ve sus propios datos. Kova comprueba tu sesión en cada consulta y la base de datos aplica la misma separación como segunda barrera.",
+      },
+      {
+        icon: "passwords",
+        title: "Contraseñas protegidas",
+        body: "Guardamos las contraseñas de forma irreversible: nadie en Kova puede leerlas. Soporte nunca te pedirá tu contraseña ni códigos de acceso.",
+      },
+      {
+        icon: "backups",
+        title: "Respaldos diarios",
+        body: "Cada día se respalda la base de datos y la copia se conserva 7 días en un almacenamiento separado.",
+      },
+      {
+        icon: "payments",
+        title: "Pagos con Stripe",
+        body: "Tu suscripción la cobra Stripe. Kova nunca recibe ni guarda los datos de tu tarjeta, y el dinero que cobras en tu mostrador no pasa por Kova.",
+      },
+      {
+        icon: "offline",
+        title: "Caja sin internet",
+        body: "Si se cae la señal, la caja preparada sigue cobrando y sube las ventas al volver la conexión, sin duplicarlas.",
+      },
+      {
+        icon: "export",
+        title: "Exporta cuando quieras",
+        body: "Quien es dueño de la cuenta puede descargar una copia de los datos del negocio desde Configuración, también si cancela la suscripción.",
+      },
+    ],
     sections: [
-      {
-        heading: "Aislamiento por inquilino",
-        body: [
-          "Cada negocio (tenant) en Kova vive en un espacio lógico aislado. La API valida la sesión y establece el negocio activo antes de consultar datos.",
-          "Además, PostgreSQL aplica Row-Level Security (RLS) a las tablas con datos de cada negocio. El backend de producción debe iniciar con un rol sin privilegios para evadir RLS; si esa postura no se cumple, el arranque se detiene.",
-        ],
-      },
-      {
-        heading: "Sesiones y cookies",
-        body: [
-          "La sesión usa cookies HttpOnly para que las credenciales no estén disponibles para el JavaScript de la página. En producción también se envían sólo por HTTPS y con una política SameSite; no guardamos credenciales en localStorage.",
-          "Las peticiones que cambian información requieren una comprobación CSRF adicional. Los webhooks de Stripe siguen un control distinto y se validan con la firma del proveedor.",
-          "Contraseñas: se almacenan con hash bcrypt; nunca en texto plano.",
-        ],
-      },
-      {
-        heading: "Respaldos y recuperación",
-        body: [
-          "Kova mantiene un proceso programado para crear un respaldo lógico diario y conservarlo por 7 días en almacenamiento separado. Cada ejecución valida que el archivo se haya subido; una falla queda visible en el sistema de automatización.",
-          "Las pruebas con respaldos reales han verificado la restauración lógica, la integridad y el acceso a una copia aislada. Falta completar y medir la recuperación del servicio ante una falla regional, incluido el cambio de tráfico. Estas pruebas no garantizan un tiempo máximo de recuperación ni una pérdida máxima de datos.",
-        ],
-      },
-      {
-        heading: "Monitoreo de disponibilidad",
-        body: [
-          "Monitoreamos tres puntos críticos con UptimeRobot: el frontend (kovasuite.com), la API (api.kovasuite.com/health) y la API + base (api.kovasuite.com/health/db).",
-          "Los monitores consultan esos puntos cada 5 minutos y alertan después de confirmar una falla. No ofrecemos un SLA formal durante la beta controlada con acompañamiento.",
-        ],
-      },
-      {
-        heading: "Separación de pagos",
-        body: [
-          "Kova no procesa los pagos que tus clientes hacen en tu mostrador. Esos cobros (efectivo, transferencia, tarjeta manual) se registran en el POS, pero el dinero nunca pasa por Kova.",
-          "Lo único que cobra Kova es tu suscripción mensual al SaaS, y ese cargo lo procesa Stripe directamente. Kova nunca recibe ni almacena los datos de tu tarjeta: Stripe los tokeniza.",
-        ],
-      },
       {
         heading: "Lo que esperamos de ti",
         body: [
-          "Usa contraseñas largas (12+ caracteres) y únicas. Si compartes acceso con tu equipo, dales su propio usuario en Configuración → Empleados con el rol mínimo necesario.",
-          "Cierra sesión al terminar el turno en equipos compartidos. La sesión expira sola, pero el cierre explícito es más rápido.",
-          `Avísanos de cualquier comportamiento extraño en ${SUPPORT_EMAIL} con el asunto 'Seguridad Kova'.`,
+          "Usa contraseñas largas (12 caracteres o más) y que no uses en otro servicio. Si compartes acceso con tu equipo, dale a cada persona su propio usuario en Configuración → Empleados con el rol mínimo necesario.",
+          "Cierra sesión al terminar el turno en equipos compartidos. La sesión vence sola, pero cerrarla es más rápido.",
+          "Para que la caja cobre sin internet, prepara el catálogo y abre el turno con conexión, y no borres los datos del navegador mientras haya ventas pendientes de sincronizar.",
         ],
       },
       {
-        heading: "Qué esperar como tenant en beta",
+        heading: "Soporte e incidentes",
         body: [
-          "Estamos en beta controlada con acompañamiento. Esto significa: estabilidad sobre cantidad de funciones, despliegues frecuentes con pruebas, contacto directo con el equipo y compromiso de comunicar cualquier incidente que afecte tu operación.",
-          "No garantizamos disponibilidad ininterrumpida durante la beta. Kova incluye modo offline para que la caja siga funcionando si la red falla.",
-          "Si descubres una vulnerabilidad, escríbenos antes de divulgarla públicamente. Coordinaremos un parche y te reconoceremos el reporte.",
-        ],
-      },
-      {
-        heading: "Soporte",
-        body: [
-          `Canal único durante beta: ${SUPPORT_EMAIL}. Respondemos en horario hábil de México (lun-vie, 9:00 a 19:00 CDMX). Incidentes que rompan tu operación se atienden con prioridad alta.`,
+          `Escríbenos a ${SUPPORT_EMAIL}. Atendemos de lunes a viernes, de 9:00 a 19:00, hora de Ciudad de México. Los incidentes que impiden operar tienen prioridad.`,
+          "Los mantenimientos programados que impliquen interrupciones se avisan con al menos 24 horas de anticipación, salvo emergencias técnicas. Si un incidente afecta tu operación, te lo comunicaremos.",
+          `Si notas un comportamiento extraño en tu cuenta o descubres una vulnerabilidad, escríbenos con el asunto “Seguridad Kova” antes de divulgarla. Coordinaremos la corrección y te reconoceremos el reporte.`,
         ],
       },
     ],
+    details: {
+      summary: "Detalle técnico",
+      sections: [
+        {
+          heading: "Separación entre negocios",
+          body: [
+            "La API valida la sesión y fija el negocio activo antes de consultar datos. PostgreSQL aplica Row-Level Security (RLS) a las tablas con datos de cada negocio.",
+            "El backend de producción se conecta con un rol sin privilegios para evadir RLS; si esa condición no se cumple, el servicio no arranca.",
+          ],
+        },
+        {
+          heading: "Sesiones y contraseñas",
+          body: [
+            "La sesión usa cookies HttpOnly, así que el JavaScript de la página no puede leer las credenciales. En producción se envían sólo por HTTPS y con una política SameSite; no guardamos credenciales en localStorage.",
+            "Las peticiones que cambian información requieren una comprobación CSRF adicional. Los webhooks de Stripe se validan con la firma del proveedor.",
+            "Las contraseñas se almacenan con hash bcrypt, nunca en texto plano.",
+          ],
+        },
+        {
+          heading: "Respaldos",
+          body: [
+            "Un proceso programado crea cada día un respaldo lógico de la base de datos y lo conserva 7 días en almacenamiento separado. Cada ejecución verifica que el archivo se haya subido; una falla queda visible en el sistema de automatización.",
+            "Las pruebas con respaldos reales verificaron la restauración lógica, la integridad de los datos y el acceso a una copia aislada.",
+          ],
+        },
+        {
+          heading: "Monitoreo",
+          body: [
+            "Un servicio externo consulta cada 5 minutos el sitio, la API y la conexión de la API con la base de datos, y alerta al equipo después de confirmar una falla.",
+          ],
+        },
+        {
+          heading: "Pagos",
+          body: [
+            "Los cobros a tus clientes (efectivo, transferencia o tarjeta en tu propia terminal) se registran en Kova, pero el dinero no pasa por Kova. La suscripción se cobra en Stripe, que tokeniza la tarjeta; Kova no recibe sus datos completos.",
+          ],
+        },
+      ],
+    },
   },
   cookies: {
-    eyebrow: "Legal · Versión 1.0",
-    title: "Política de cookies y tecnologías de rastreo",
+    eyebrow: `Legal · Versión ${LEGAL_VERSION}`,
+    title: "Política de cookies y almacenamiento del navegador",
     intro:
-      "Gestión de consentimiento, cookies de terceros y analytics. Kova utiliza cookies y tecnologías similares para permitir el funcionamiento de la plataforma, mantener sesiones activas, recordar preferencias, mejorar la seguridad, analizar el uso del servicio y optimizar la experiencia del usuario.",
-    lastUpdated: "28 de mayo de 2026 (fecha de entrada en vigor)",
+      "Kova usa cookies y el almacenamiento de tu navegador para mantener tu sesión, proteger tu cuenta, recordar preferencias, permitir la caja sin internet y medir de forma propia el uso del sitio. No usamos cookies de publicidad ni herramientas de análisis de terceros.",
+    lastUpdated: LEGAL_UPDATED,
     sections: [
       {
         heading: "Qué son las cookies",
         body: [
-          "Las cookies son pequeños archivos o identificadores que se almacenan en el dispositivo del usuario cuando visita o utiliza una plataforma digital. Además de cookies, Kova puede utilizar tecnologías como almacenamiento local, identificadores de dispositivo, píxeles o herramientas de análisis.",
+          "Las cookies son pequeños archivos que un sitio guarda en tu navegador. Además de cookies, Kova usa el almacenamiento local y de sesión del navegador y una base de datos local para funcionar sin conexión.",
         ],
       },
       {
-        heading: "Tipos de cookies que podemos utilizar",
+        heading: "Qué guardamos",
+        body: ["Esto es lo que Kova guarda hoy en tu navegador:"],
+        table: {
+          caption: "Cookies y datos que Kova guarda en tu navegador",
+          columns: ["Qué", "Tipo", "Para qué", "Duración"],
+          rows: [
+            ["Sesión (access_token)", "Cookie necesaria", "Mantener tu sesión iniciada.", "15 minutos"],
+            ["Renovación de sesión (refresh_token)", "Cookie necesaria", "Renovar la sesión sin volver a escribir tu contraseña.", "30 días"],
+            ["Protección de cambios (csrf_token)", "Cookie necesaria", "Comprobar que los cambios salen de Kova y no de otro sitio.", "30 días"],
+            ["Dispositivo de caja (kova_pos_device)", "Cookie necesaria", "Recordar el equipo donde activaste el cambio rápido de cajero con PIN.", "1 año"],
+            ["Tarjeta de lealtad (kova_member_…)", "Cookie necesaria", "Reconocer la tarjeta digital de un cliente en el menú del negocio.", "Hasta que vence la tarjeta"],
+            ["Caja sin internet", "Base de datos local", "Guardar el catálogo preparado y las ventas pendientes de sincronizar.", "Hasta sincronizar o borrar los datos del navegador"],
+            ["Preferencias", "Almacenamiento local y de sesión", "Recordar ajustes como la sucursal activa, el menú lateral, el ancho del recibo, los avisos cerrados y los recorridos ya vistos.", "Hasta borrar los datos del navegador o cerrar la pestaña"],
+            ["Funcionamiento de la app", "Almacenamiento local y de sesión", "Cerrar la sesión en todas las pestañas a la vez, recuperarse después de una actualización y recordar la tarjeta de lealtad abierta en el menú.", "Hasta borrar los datos del navegador o cerrar la pestaña"],
+            ["Medición propia (kova:funnel-…)", "Almacenamiento local y de sesión", "Un identificador aleatorio y el origen de la visita para saber cuántas personas visitan, se registran y empiezan a usar Kova. No incluye nombre, correo ni montos.", "Hasta borrar los datos del navegador"],
+            ["Pruebas de diseño (kova:experiment…)", "Almacenamiento local y de sesión", "Mostrar la misma versión de la página durante una prueba de diseño.", "Hasta borrar los datos del navegador"],
+          ],
+        },
+      },
+      {
+        heading: "Servicios de terceros",
         body: [
-          "Kova puede utilizar las siguientes categorías:",
-          "• Cookies necesarias: permiten funciones básicas como inicio de sesión, seguridad, autenticación y operación de la plataforma. Estas cookies no pueden desactivarse desde Kova, ya que son necesarias para prestar el servicio.",
-          "• Cookies de preferencias: permiten recordar configuraciones del usuario, como idioma, vista, tema visual u otras preferencias de uso.",
-          "• Cookies analíticas: ayudan a entender cómo se utiliza la plataforma, medir rendimiento, detectar errores y mejorar el servicio. Estas cookies pueden provenir de herramientas propias o de terceros.",
-          "• Cookies de marketing: actualmente Kova no utiliza cookies de publicidad personalizada. En caso de implementarlas, se solicitará el consentimiento correspondiente cuando sea requerido por la legislación aplicable.",
+          "Al pagar o administrar tu suscripción entras a páginas de Stripe, que usa sus propias cookies conforme a su política de privacidad. Kova no carga herramientas de publicidad ni de análisis de terceros en sus páginas.",
         ],
       },
       {
-        heading: "Cookies de terceros",
+        heading: "Cómo controlarlas",
         body: [
-          "Kova puede integrar servicios de terceros, como herramientas de analítica, procesamiento de pagos, soporte o monitoreo técnico. Estos proveedores pueden utilizar cookies o tecnologías similares conforme a sus propias políticas de privacidad.",
-        ],
-      },
-      {
-        heading: "Gestión de cookies",
-        body: [
-          "El usuario puede aceptar, rechazar o configurar el uso de cookies no esenciales cuando dicha opción esté disponible en la plataforma. También puede bloquear o eliminar cookies desde la configuración de su navegador.",
-          "La desactivación de cookies necesarias puede afectar el acceso o funcionamiento correcto de Kova.",
-        ],
-      },
-      {
-        heading: "Duración",
-        body: [
-          "Las cookies pueden ser de sesión, eliminándose al cerrar el navegador, o persistentes, conservándose por un periodo determinado según su finalidad o configuración del proveedor correspondiente.",
+          "Puedes bloquear o borrar cookies y datos del sitio desde la configuración de tu navegador. Si borras las cookies necesarias tendrás que iniciar sesión de nuevo, y si borras los datos del sitio con ventas pendientes de sincronizar podrías perderlas.",
+          "Si en el futuro usamos cookies que no sean necesarias para prestar el servicio, actualizaremos esta política y pediremos tu consentimiento cuando la ley lo requiera.",
         ],
       },
       {
         heading: "Cambios a esta política",
         body: [
-          "Kova podrá actualizar esta Política de Cookies para reflejar cambios tecnológicos, legales o de proveedores. La versión vigente estará disponible en la plataforma o en el sitio web de Kova.",
+          "La fecha de actualización identifica esta versión. Publicaremos aquí cualquier cambio en lo que guardamos.",
         ],
       },
       {
         heading: "Contacto",
         body: [
-          `Para dudas relacionadas con el uso de cookies y tecnologías similares, puede contactarnos en: ${SUPPORT_EMAIL}.`,
+          `Para dudas sobre cookies y almacenamiento del navegador, escríbenos a ${SUPPORT_EMAIL}.`,
         ],
       },
     ],
   },
 };
+
+const headingStyle: CSSProperties = {
+  fontSize: 18,
+  fontWeight: 600,
+  letterSpacing: "-0.3px",
+  color: "var(--kova-ink)",
+};
+
+const paragraphStyle: CSSProperties = {
+  fontSize: 15,
+  lineHeight: 1.6,
+  color: "var(--kova-muted)",
+  marginTop: 12,
+};
+
+const cellStyle: CSSProperties = {
+  padding: "10px 12px",
+  textAlign: "left",
+  verticalAlign: "top",
+  borderBottom: "0.5px solid var(--kova-border)",
+};
+
+// En teléfono cada fila se lee como una tarjeta: encabezado arriba y cada dato
+// con su etiqueta, sin desplazamiento horizontal.
+const LEGAL_TABLE_STYLES = `
+@media (max-width: 640px) {
+  .legal-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .legal-table tr { display: block; padding: 12px 0; border-bottom: 0.5px solid var(--kova-border); }
+  .legal-table th, .legal-table td { display: block; padding: 2px 0 !important; border: 0 !important; }
+  .legal-table td::before { content: attr(data-label) ": "; color: var(--kova-ink); font-weight: 500; }
+}
+`;
+
+function LegalSection({ section, level = 2 }: { section: SectionContent; level?: 2 | 3 }) {
+  const Heading = level === 2 ? "h2" : "h3";
+  return (
+    <section>
+      <Heading style={level === 2 ? headingStyle : { ...headingStyle, fontSize: 16 }}>
+        {section.heading}
+      </Heading>
+      {section.body.map((paragraph, idx) => (
+        <p key={idx} style={paragraphStyle}>
+          {paragraph}
+        </p>
+      ))}
+      {section.table ? (
+        <div style={{ marginTop: 16 }}>
+          <style dangerouslySetInnerHTML={{ __html: LEGAL_TABLE_STYLES }} />
+          <table
+            className="legal-table"
+            style={{
+              width: "100%",
+              borderCollapse: "collapse",
+              fontSize: 14,
+              lineHeight: 1.5,
+              color: "var(--kova-muted)",
+            }}
+          >
+            <caption style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
+              {section.table.caption}
+            </caption>
+            <thead>
+              <tr>
+                {section.table.columns.map((column) => (
+                  <th key={column} scope="col" style={{ ...cellStyle, color: "var(--kova-ink)", fontWeight: 600 }}>
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {section.table.rows.map((row) => (
+                <tr key={row[0]}>
+                  {row.map((cell, idx) =>
+                    idx === 0 ? (
+                      <th key={idx} scope="row" style={{ ...cellStyle, color: "var(--kova-ink)", fontWeight: 500 }}>
+                        {cell}
+                      </th>
+                    ) : (
+                      <td key={idx} style={cellStyle} data-label={section.table?.columns[idx]}>
+                        {cell}
+                      </td>
+                    ),
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </section>
+  );
+}
 
 export default function LegalPage({ variant }: LegalPageProps) {
   const data = content[variant];
@@ -436,7 +600,7 @@ export default function LegalPage({ variant }: LegalPageProps) {
           borderBottom: "0.5px solid var(--kova-border)",
         }}
       >
-        <Link to="/" style={{ display: "inline-flex", color: "var(--kova-ink)" }} aria-label="kova">
+        <Link to="/" style={{ display: "inline-flex", color: "var(--kova-ink)" }} aria-label="Kova, ir al inicio">
           <Logo size={24} circuitColor="currentColor" wordmarkColor="currentColor" coreColor="var(--kova-blue)" />
         </Link>
       </header>
@@ -477,35 +641,61 @@ export default function LegalPage({ variant }: LegalPageProps) {
           {data.intro}
         </p>
 
-        <div style={{ marginTop: 48, display: "flex", flexDirection: "column", gap: 32 }}>
-          {data.sections.map((section) => (
-            <section key={section.heading}>
-              <h2
-                style={{
-                  fontSize: 18,
-                  fontWeight: 600,
-                  letterSpacing: "-0.3px",
-                  color: "var(--kova-ink)",
-                }}
-              >
-                {section.heading}
-              </h2>
-              {section.body.map((paragraph, idx) => (
-                <p
-                  key={idx}
+        {data.cards ? (
+          <ul
+            aria-label="Resumen"
+            style={{
+              listStyle: "none",
+              padding: 0,
+              margin: "40px 0 0",
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))",
+              gap: 12,
+            }}
+          >
+            {data.cards.map((card) => {
+              const Icon = CARD_ICONS[card.icon];
+              return (
+                <li
+                  key={card.title}
                   style={{
-                    fontSize: 15,
-                    lineHeight: 1.6,
-                    color: "var(--kova-muted)",
-                    marginTop: 12,
+                    padding: 20,
+                    borderRadius: 14,
+                    background: "#FFFFFF",
+                    border: "0.5px solid var(--kova-border)",
                   }}
                 >
-                  {paragraph}
-                </p>
-              ))}
-            </section>
+                  <Icon aria-hidden="true" size={22} strokeWidth={1.6} color="var(--kova-blue)" />
+                  <h2 style={{ ...headingStyle, fontSize: 16, marginTop: 12 }}>{card.title}</h2>
+                  <p style={{ ...paragraphStyle, fontSize: 14, marginTop: 6 }}>{card.body}</p>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+
+        <div style={{ marginTop: 48, display: "flex", flexDirection: "column", gap: 32 }}>
+          {data.sections.map((section) => (
+            <LegalSection key={section.heading} section={section} />
           ))}
         </div>
+
+        {data.details ? (
+          <details
+            style={{
+              marginTop: 40,
+              paddingTop: 24,
+              borderTop: "0.5px solid var(--kova-border)",
+            }}
+          >
+            <summary style={{ ...headingStyle, cursor: "pointer" }}>{data.details.summary}</summary>
+            <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 24 }}>
+              {data.details.sections.map((section) => (
+                <LegalSection key={section.heading} section={section} level={3} />
+              ))}
+            </div>
+          </details>
+        ) : null}
 
         <footer
           style={{

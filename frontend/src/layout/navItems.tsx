@@ -56,7 +56,6 @@ export const adminNavItems: NavItem[] = [
   { to: "/quotes", label: copy.nav.quotes, icon: <FileText className="h-4.5 w-4.5" />, group: "business" },
   { to: "/automations", label: copy.nav.automations, icon: <Workflow className="h-4.5 w-4.5" />, group: "business" },
   { to: "/settings/public-catalog", label: copy.nav.publicCatalog, icon: <Store className="h-4.5 w-4.5" />, group: "business" },
-  { to: "/reconciliation", label: copy.nav.reconciliation, icon: <WalletCards className="h-4.5 w-4.5" />, group: "business" },
   { to: "/replenishment", label: copy.nav.replenishment, icon: <Package className="h-4.5 w-4.5" />, group: "business", permission: INVENTORY_ADJUST_PERMISSION },
   { to: "/settings", label: copy.app.settings, icon: <Settings className="h-4.5 w-4.5" />, group: "business" },
   { to: "/settings/channels", label: copy.nav.channels, icon: <MessagesSquare className="h-4.5 w-4.5" />, group: "business" },
@@ -92,6 +91,11 @@ export type NavigationGates = {
   marginReportsEnabled: boolean;
   customerOrdersEnabled: boolean;
   channelsAvailable: boolean;
+  /**
+   * The business has a fiscal (CFDI) connection, so invoice requests can turn
+   * into documents. Without one the same destination only keeps fiscal data.
+   */
+  invoiceRequestsAvailable?: boolean;
 };
 
 /**
@@ -121,5 +125,7 @@ export function visibleNavItems(gates: NavigationGates): NavItem[] {
     if (item.feature === "margin_reports" && !gates.marginReportsEnabled) return false;
     if (item.feature === "customer_orders" && !gates.customerOrdersEnabled) return false;
     return true;
-  });
+  }).map((item) => item.to === "/settings/integrations" && !gates.invoiceRequestsAvailable
+    ? { ...item, label: copy.nav.fiscalData }
+    : item);
 }

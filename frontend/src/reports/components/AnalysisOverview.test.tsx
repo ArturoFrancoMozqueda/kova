@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { formatDayWithWeekday } from "@/i18n/date";
@@ -30,13 +30,17 @@ describe("AnalysisOverview full-period chart", () => {
       summary: { ...makeStory().summary, start_date: "2026-06-01", end_date: "2026-07-15", net_sales: "1250.00" },
       sales_by_day: [{ date: "2026-07-15", net_sales: "1250.00", order_count: 1, average_ticket: "1250.00", sales_share_pct: 100 }],
     });
-    const { container } = render(<MemoryRouter><AnalysisOverview
+    render(<MemoryRouter><AnalysisOverview
       story={story} previousStory={null} previousFailed={false} trendStory={null}
       hourly={[]} hourlyFailed={false} priority={null} priorityDone={false}
       onTogglePriority={vi.fn()} onPriorityFeedback={vi.fn()}
     /></MemoryRouter>);
-    expect(container.querySelectorAll("button[aria-pressed]")).toHaveLength(45);
-    expect(screen.getByRole("button", { name: `${formatDayWithWeekday("2026-07-15")}: $1,250.00` })).toHaveAttribute("aria-pressed", "true");
+    const dates = within(screen.getByRole("combobox", { name: "Consultar importe" }));
+    expect(dates.getAllByRole("option")).toHaveLength(45);
+    expect(dates.getByRole("option", {
+      name: `${formatDayWithWeekday("2026-07-15")} · $1,250.00`,
+      selected: true,
+    })).toBeInTheDocument();
   });
 
   it("explains gross payment amounts and shows the backend net when all sales are refunded", () => {

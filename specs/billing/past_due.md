@@ -32,6 +32,34 @@ Past-due handling protects revenue while avoiding surprise disruption during bet
   `specs/billing/access_control.md`.
 - Offline sale capture should continue to protect already-started sales where possible.
 
+## Owner Notification
+
+- The signed `invoice.payment_failed` event that opens a past-due episode (first sets
+  `past_due_at` and its grace deadline) emails the first active owner: subject
+  "No pudimos cobrar tu suscripción de Kova", the pending amount from the invoice
+  (`amount_remaining`, else `amount_due`, minor units to MXN without float), the grace deadline
+  in the tenant timezone, the invoice folio, and an "Actualizar método de pago" button to
+  `FRONTEND_URL/settings/billing`.
+- Idempotency: repeated events, Stripe retries of the same invoice and later attempts keep the
+  episode's `past_due_at`, so they send nothing. A successful payment clears the episode; the
+  next failed invoice notifies again. Kova sends after the transaction commits, without holding
+  the billing locks during delivery. The provider idempotency key is stable for the recipient
+  and message. Delivery is best effort and has no durable retry queue.
+- No notice is sent when there is no known first failure (no grace deadline) or the deadline
+  already passed: the email never promises a deadline Kova does not enforce.
+- A notice failure is logged without recipient or payload and never fails webhook processing.
+- Whether Stripe also sends its own dunning emails depends on the Stripe account settings and
+  is not verifiable from this repository.
+
+## Billing Page Recovery
+
+- When the subscription is `past_due`, the billing page shows one recovery card: what happened,
+  a live countdown to the grace deadline ("Te quedan 1 día y 6 horas…"), the deadline itself,
+  and "Actualizar método de pago" as the primary action through the existing Stripe Portal
+  session (`POST /api/v1/billing/portal`). Expired grace says so; it never invents a new date.
+- Without the Portal available (or for roles without `billing.manage`) the card falls back to
+  the official support contact or the owner-only message. `unpaid` keeps the support recovery.
+
 ## Non-Functional Requirements
 
 - Store all timestamps in UTC.

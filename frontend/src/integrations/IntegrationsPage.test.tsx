@@ -22,7 +22,8 @@ vi.mock("@/orders/api", () => ({
   listOrders: vi.fn().mockResolvedValue({ items: [] }),
   getOrder: vi.fn(),
 }));
-vi.mock("./api", () => ({
+vi.mock("./api", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./api")>(),
   getReadiness: vi.fn(),
   listInvoiceRequests: vi.fn(),
   saveIssuer: vi.fn(),
@@ -49,7 +50,7 @@ describe("IntegrationsPage", () => {
     });
     vi.mocked(createInvoiceRequest).mockReset();
   });
-  it("explains pending provider and keeps requests private for viewers", async () => {
+  it("explains that invoicing is not active and keeps requests private for viewers", async () => {
     render(<IntegrationContents />);
     await waitFor(() =>
       expect(
@@ -57,7 +58,8 @@ describe("IntegrationsPage", () => {
       ).not.toBeInTheDocument(),
     );
     expect(listInvoiceRequests).not.toHaveBeenCalled();
-    expect(screen.getByText(/Las solicitudes no generan un CFDI/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "La facturación aún no está activa en tu negocio" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Datos fiscales" })).toBeInTheDocument();
     expect(screen.queryByText(/Terminal bancaria/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Activa la facturación/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Sin conectar/)).not.toBeInTheDocument();
@@ -80,12 +82,12 @@ describe("IntegrationsPage", () => {
         <IntegrationsPage />
       </MemoryRouter>,
     );
-    expect(document.title).toBe("Solicitudes de factura · Kova");
     expect(
       await screen.findByRole("heading", {
-        name: "Facturación CFDI · Conectada en Live",
+        name: "Facturación CFDI · Facturación real activa",
       }),
     ).toBeInTheDocument();
+    expect(document.title).toBe("Solicitudes de factura · Kova");
     expect(listInvoiceRequests).not.toHaveBeenCalled();
     expect(listOrders).not.toHaveBeenCalled();
     expect(
@@ -93,6 +95,14 @@ describe("IntegrationsPage", () => {
     ).not.toBeInTheDocument();
   });
   it("requires issuer preparation before a manager can submit a request", async () => {
+    vi.mocked(getReadiness).mockResolvedValue({
+      cfdi_status: "test_connected",
+      terminal_status: "not_connected",
+      can_issue_cfdi: false,
+      can_charge_terminal: false,
+      issuer: null,
+      validation_scope: "format_only",
+    });
     render(<IntegrationContents canManage />);
     const button = await screen.findByRole("button", {
       name: "Guardar solicitud pendiente",
@@ -118,7 +128,7 @@ const sale = {
 };
 async function prepareRequest() {
   vi.mocked(getReadiness).mockResolvedValue({
-    cfdi_status: "not_connected",
+    cfdi_status: "test_connected",
     terminal_status: "not_connected",
     can_issue_cfdi: false,
     can_charge_terminal: false,
@@ -232,7 +242,7 @@ describe("invoice preparation from an existing ticket", () => {
     vi.clearAllMocks();
     auth.role = "owner";
     vi.mocked(getReadiness).mockResolvedValue({
-      cfdi_status: "not_connected",
+      cfdi_status: "test_connected",
       terminal_status: "not_connected",
       can_issue_cfdi: false,
       can_charge_terminal: false,
@@ -342,5 +352,47 @@ describe("invoice preparation from an existing ticket", () => {
       screen.getByRole("combobox", { name: "Venta completada" }),
     ).toHaveValue("");
     expect(createInvoiceRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe("business without a fiscal connection", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    auth.role = "owner";
+    vi.mocked(getReadiness).mockResolvedValue({
+      cfdi_status: "not_connected",
+      terminal_status: "not_connected",
+      can_issue_cfdi: false,
+      can_charge_terminal: false,
+      issuer: identity,
+      validation_scope: "format_only",
+    });
+    vi.mocked(listInvoiceRequests).mockResolvedValue([]);
+  });
+  it("keeps fiscal data editable without offering a request form that cannot issue", async () => {
+    render(
+      <MemoryRouter initialEntries={[`/settings/integrations?order_id=${sale.id}`]}>
+        <IntegrationsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "La facturación aún no está activa en tu negocio" })).toBeVisible();
+    expect(document.title).toBe("Datos fiscales · Kova");
+    expect(screen.getByRole("button", { name: "Guardar datos del negocio" })).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent("primero hay que activar la facturación");
+    expect(screen.getByRole("link", { name: "escríbenos a soporte" })).toHaveAttribute("href", expect.stringMatching(/^mailto:/));
+    expect(screen.queryByRole("heading", { name: "Registrar solicitud de factura" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Solicitudes recientes" })).toBeNull();
+    expect(listOrders).not.toHaveBeenCalled();
+    expect(getOrder).not.toHaveBeenCalled();
+  });
+  it("still shows requests saved before invoicing was hidden", async () => {
+    vi.mocked(listInvoiceRequests).mockResolvedValue([{
+      id: "request-1", order_id: sale.id, total_amount: sale.total_amount,
+      recipient_snapshot: { ...identity, legal_name: "Cliente anterior", cfdi_use: "G03", email: "cliente@example.com" },
+      status: "pending_provider", fiscal_status: "not_issued", created_at: sale.created_at,
+    }]);
+    render(<MemoryRouter><IntegrationContents canManage /></MemoryRouter>);
+    expect(await screen.findByText("Cliente anterior")).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Registrar solicitud de factura" })).toBeNull();
   });
 });

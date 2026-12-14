@@ -8,6 +8,10 @@ No acredita publicación ni compatibilidad con los formatos propios de bancos o 
 adaptadores siguen requiriendo muestras anonimizadas y política específica. No procesa tarjetas,
 no mueve dinero y es independiente de Stripe Billing.
 
+La interfaz permanece fuera del menú hasta que admita un formato bancario real. Los enlaces
+guardados explican la disponibilidad y ofrecen acceso a Ventas y Turnos. Los datos anteriores
+y el contrato de la API se conservan.
+
 ## Resultado y alcance
 
 Owner o manager importa un estado de liquidaciones, revisa sugerencias y confirma qué depósitos

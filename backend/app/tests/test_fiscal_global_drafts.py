@@ -470,7 +470,7 @@ def test_preview_and_close_freeze_refunds_and_are_idempotent(client, db: Session
         json={"period_end": (yesterday - timedelta(days=1)).isoformat()},
     )
     assert different_period.status_code == 400
-    assert "different request body" in different_period.json()["detail"]
+    assert "ya se registró con otros datos" in different_period.json()["detail"]
 
     with pytest.raises(DBAPIError), db.begin_nested():
         db.execute(

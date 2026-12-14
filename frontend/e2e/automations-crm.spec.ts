@@ -288,55 +288,12 @@ for (const width of [1440, 768, 390, 320]) {
     );
     expect(channelsViolations).toEqual([]);
 
-    await page.route("**/api/v1/reconciliation/entries?**", (route) =>
-      route.fulfill({ json: { entries: [], has_more: false } }),
-    );
     await page.goto("/reconciliation");
     await expect(
-      page.getByRole("heading", {
-        name: "Conciliación de depósitos",
-        exact: true,
-      }),
+      page.getByRole("heading", { name: "Conciliación de depósitos", exact: true }),
     ).toBeVisible();
-    await page.getByText("Cómo llenar la plantilla").click();
-    await page.route("**/api/v1/reconciliation/imports/preview", (route) =>
-      route.fulfill({
-        json: {
-          parser_version: 1,
-          content_sha256: "a".repeat(64),
-          errors: [],
-          rows: [
-            {
-              row_number: 2,
-              settled_at: "2026-10-18T12:00:00Z",
-              gross_amount: "100.00",
-              fee_amount: "3.00",
-              net_amount: "97.00",
-              currency: "MXN",
-              payment_method: "manual_card",
-              external_reference_masked: "***1234",
-              row_fingerprint: "b".repeat(64),
-            },
-          ],
-        },
-      }),
-    );
-    await page.getByLabel("Archivo CSV de liquidaciones").setInputFiles({
-      name: "valid.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from(
-        "settled_at,gross_amount,fee_amount,net_amount,currency,payment_method,reference\n2026-10-18T12:00:00Z,100.00,3.00,97.00,MXN,manual_card,***1234",
-      ),
-    });
-    await page.getByRole("button", { name: "Revisar archivo" }).click();
-    await page
-      .getByRole("checkbox", { name: "Importar fila 2", exact: true })
-      .check();
-    await expect(
-      page.getByRole("button", {
-        name: "Importar 1 movimientos seleccionados",
-      }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Todavía no disponible" })).toBeVisible();
+    await expect(page.getByLabel("Archivo CSV de liquidaciones")).toHaveCount(0);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

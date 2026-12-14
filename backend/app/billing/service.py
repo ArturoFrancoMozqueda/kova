@@ -4,7 +4,9 @@ import json
 import logging
 import re
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
@@ -1248,6 +1250,60 @@ def _send_payment_receipt_for_tenant(
     )
 
 
+_MONTHS_ES = (
+    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+    "septiembre", "octubre", "noviembre", "diciembre",
+)
+
+
+def _local_deadline_text(db: Session, *, tenant_id: UUID, deadline: datetime) -> str:
+    from app.shared.timezone import tenant_timezone
+
+    aware = deadline if deadline.tzinfo else deadline.replace(tzinfo=UTC)
+    local = aware.astimezone(tenant_timezone(db, tenant_id=tenant_id))
+    return f"{local.day} de {_MONTHS_ES[local.month - 1]} de {local.year}, {local:%H:%M} h"
+
+
+def _prepare_payment_failed_notice(
+    db: Session,
+    *,
+    tenant_id: UUID,
+    invoice_object: dict[str, Any],
+    subscription: Subscription,
+) -> Callable[[], bool] | None:
+    """Read the notice data under the billing transaction and defer delivery."""
+    try:
+        deadline = subscription.grace_period_ends_at
+        if subscription.status != "past_due" or deadline is None:
+            return None
+        aware_deadline = deadline if deadline.tzinfo else deadline.replace(tzinfo=UTC)
+        if aware_deadline <= _now_utc():
+            return None
+        # A read failure must never invalidate the signed event or the grace window.
+        with db.begin_nested():
+            email = _owner_email_for_tenant(db, tenant_id=tenant_id)
+            grace_ends_text = _local_deadline_text(db, tenant_id=tenant_id, deadline=aware_deadline)
+        if not email:
+            return None
+        amount_minor = invoice_object.get("amount_remaining")
+        if type(amount_minor) is not int or amount_minor <= 0:
+            amount_minor = invoice_object.get("amount_due")
+        currency = str(invoice_object.get("currency") or STANDARD_PLAN_CURRENCY).upper()
+        invoice_number = invoice_object.get("number") or invoice_object.get("id")
+        return partial(
+            email_service.send_payment_failed_email,
+            to=email,
+            amount_minor_units=amount_minor if type(amount_minor) is int else None,
+            currency=currency,
+            grace_ends_text=grace_ends_text,
+            invoice_number=str(invoice_number) if invoice_number else None,
+        )
+    except Exception:
+        # Never log provider payloads, recipients or invoice contents.
+        logger.error("billing.payment_failed_notice.error reason=preparation")
+        return None
+
+
 def _tenant_id_from_event_object(stripe_object: dict[str, Any]) -> UUID | None:
     metadata = stripe_object.get("metadata") or {}
     tenant_id = metadata.get("tenant_id")
@@ -1579,6 +1635,7 @@ def _process_temporal_event(
     event_payload: dict[str, Any],
     stripe_object: dict[str, Any],
     tenant_id: UUID,
+    after_commit: list[Callable[[], bool]],
     initial_subscription: dict[str, Any] | None = None,
 ) -> dict[str, str]:
     event_type = event.event_type
@@ -1588,6 +1645,8 @@ def _process_temporal_event(
 
     repository.lock_billing_tenant(db, tenant_id=tenant_id)
     subscription = repository.lock_subscription_by_tenant(db, tenant_id=tenant_id)
+    # A failed-payment notice belongs to the event that opens a past-due episode.
+    prior_past_due_at = subscription.past_due_at if subscription is not None else None
     if initial_subscription is not None and (
         subscription is None or not subscription.stripe_subscription_id
     ):
@@ -1787,6 +1846,14 @@ def _process_temporal_event(
             if (stripe_object.get("billing_reason") == "subscription_create"
                     and subscription.status == "active"):
                 _send_welcome_email_for_tenant(db, tenant_id=tenant_id)
+        if (event_type == "invoice.payment_failed" and prior_past_due_at is None
+                and subscription.past_due_at is not None):
+            notice = _prepare_payment_failed_notice(
+                db, tenant_id=tenant_id, invoice_object=stripe_object,
+                subscription=subscription,
+            )
+            if notice is not None:
+                after_commit.append(notice)
         action = (
             "billing.payment_failed"
             if event_type == "invoice.payment_failed"
@@ -1983,15 +2050,22 @@ def process_stripe_webhook(db: Session, *, payload: bytes, signature_header: str
             stripe_object=stripe_object, tenant_id=tenant_id,
         )
         if family is not None and tenant_id is not None:
+            after_commit: list[Callable[[], bool]] = []
             result = _process_temporal_event(
                 db,
                 event=event,
                 event_payload=event_payload,
                 stripe_object=stripe_object,
                 tenant_id=tenant_id,
+                after_commit=after_commit,
                 initial_subscription=initial_subscription,
             )
             db.commit()
+            for deliver_notice in after_commit:
+                try:
+                    deliver_notice()
+                except Exception:
+                    logger.error("billing.payment_failed_notice.error reason=delivery")
             return result
         if family is not None:
             reason = (

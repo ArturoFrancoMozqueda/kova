@@ -1,10 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
 import LegalPage from "./LegalPage";
 
-function renderLegal(variant: "terms" | "security" | "privacy") {
+function renderLegal(variant: "terms" | "security" | "privacy" | "cookies") {
   return render(
     <MemoryRouter>
       <LegalPage variant={variant} />
@@ -18,15 +18,45 @@ describe("commercial and security claims", () => {
 
     expect(screen.getByText(/no es una terminal bancaria ni procesa ese dinero/i)).toBeVisible();
     expect(screen.getByText(/no son facturas ni CFDI/i)).toBeVisible();
-    expect(screen.getByText(/beta controlada con acompañamiento/i)).toBeVisible();
+    // Servicio general (decisión del dueño, 13-dic-2026): sin lenguaje de beta.
+    expect(screen.queryByText(/beta/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/SLA/)).not.toBeInTheDocument();
   });
 
-  it("distinguishes verified logical restores from pending regional service recovery", () => {
-    renderLegal("security");
+  it("states the published support channel, hours and maintenance notice without a personal mailbox", () => {
+    const { container } = renderLegal("terms");
 
-    expect(screen.getByText(/han verificado la restauración lógica/i)).toBeVisible();
-    expect(screen.getByText(/falta completar y medir la recuperación del servicio ante una falla regional/i)).toBeVisible();
-    expect(screen.getByText(/no ofrecemos un SLA formal/i)).toBeVisible();
+    expect(screen.getByText("El canal de soporte es soporte@kovasuite.com.")).toBeVisible();
+    expect(screen.getByText(/de lunes a viernes, de 9:00 a 19:00, hora de Ciudad de México/i)).toBeVisible();
+    expect(screen.getByText(/al menos 24 horas de anticipación, salvo emergencias técnicas/i)).toBeVisible();
+    expect(container.textContent).not.toMatch(/gmail|posprojectsupport/i);
+  });
+
+  it("summarizes security for the owner and folds the technical detail", () => {
+    const { container } = renderLegal("security");
+
+    const summary = screen.getByRole("list", { name: "Resumen" });
+    expect(within(summary).getAllByRole("listitem")).toHaveLength(6);
+    for (const title of [
+      "Tu información, separada",
+      "Contraseñas protegidas",
+      "Respaldos diarios",
+      "Pagos con Stripe",
+      "Caja sin internet",
+      "Exporta cuando quieras",
+    ]) {
+      expect(within(summary).getByRole("heading", { name: title })).toBeVisible();
+    }
+    expect(screen.getByText(/se conserva 7 días en un almacenamiento separado/i)).toBeVisible();
+
+    // El detalle técnico existe, pero plegado.
+    const technical = screen.getByText(/verificaron la restauración lógica/i);
+    expect(technical).not.toBeVisible();
+    fireEvent.click(screen.getByText("Detalle técnico"));
+    expect(screen.getByText(/Row-Level Security/)).toBeInTheDocument();
+
+    expect(container.textContent).not.toMatch(/\bbeta\b|tenant|falta completar/i);
+    expect(container.textContent).not.toMatch(/\bSLA\b/);
     expect(screen.queryByText(/recibimos alerta inmediata/i)).not.toBeInTheDocument();
   });
 
@@ -73,5 +103,32 @@ describe("commercial and security claims", () => {
     expect(screen.getByText(/Los respaldos pueden conservar una copia hasta 7 días adicionales/i)).toBeVisible();
     expect(screen.getByText(/no sustituye los mecanismos ni los plazos legales para ejercer derechos/i)).toBeVisible();
     expect(screen.queryByText(/hasta 5 años/i)).not.toBeInTheDocument();
+  });
+
+  it("numbers the privacy notice consistently and avoids foreign-law references", () => {
+    const { container } = renderLegal("privacy");
+
+    expect(screen.getByText("3.1 Datos de identificación y contacto:")).toBeVisible();
+    expect(screen.getByText(/^4\.2 Finalidades secundarias/)).toBeVisible();
+    expect(container.textContent).not.toMatch(/GDPR|analytics|\b2\.1 /);
+  });
+
+  it("lists what the browser actually stores instead of promising a future banner", () => {
+    renderLegal("cookies");
+
+    const table = screen.getByRole("table", { name: /cookies y datos que kova guarda/i });
+    expect(within(table).getByRole("rowheader", { name: /access_token/ })).toBeVisible();
+    expect(within(table).getByRole("rowheader", { name: /kova:funnel/ })).toBeVisible();
+    expect(screen.queryByText(/cuando dicha opción esté disponible/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/No usamos cookies de publicidad ni herramientas de análisis de terceros/i)).toBeVisible();
+  });
+
+  it("shares one version and date across the legal documents", () => {
+    for (const variant of ["privacy", "terms", "cookies"] as const) {
+      const { unmount } = renderLegal(variant);
+      expect(screen.getByText("Legal · Versión 1.4")).toBeVisible();
+      expect(screen.getByText("Última actualización: 13 de diciembre de 2026")).toBeVisible();
+      unmount();
+    }
   });
 });

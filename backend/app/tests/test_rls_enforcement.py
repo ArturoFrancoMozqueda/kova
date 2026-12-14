@@ -312,7 +312,7 @@ def test_runtime_offline_batch_restores_rls_context_after_item_rollback(
                 sales=sales,
             )
             assert [result.status for result in results] == ["synced", "failed", "synced"], results
-            assert "Product not found" in (results[1].error or "")
+            assert "No encontramos este producto" in (results[1].error or "")
             order_ids = [result.order_id for result in results if result.order_id is not None]
             assert len(order_ids) == 2
     finally:

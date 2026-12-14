@@ -143,3 +143,13 @@ checkout: the backend considers both live subscriptions and rejects duplicates.
 Show the pending-payment recovery explanation and the official support link
 while retaining the actual subscription/access status. Recovery applies to the
 existing subscription; it does not assert that the subscription is active.
+
+For `past_due` the billing page shows a single card titled "No pudimos cobrar tu
+suscripción" with a countdown to the grace deadline and "Actualizar método de pago"
+as the primary action (Stripe Portal, which only exposes payment method, history and
+cancellation). Without the Portal it falls back to the support link. The owner also
+receives an email with the same title, amount and deadline (`specs/billing/past_due.md`).
+
+Subscription status labels on the billing page: `incomplete_expired` → "Pago inicial
+no completado", `paused` → "En pausa"; any unlabeled status shows "En revisión", never
+the raw Stripe value.

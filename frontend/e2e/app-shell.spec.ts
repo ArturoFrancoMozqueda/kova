@@ -89,9 +89,10 @@ test("categories open without navigation, persist and expand the compact rail wi
   await page.route("**/api/v1/purchasing/orders?*", route => route.fulfill({ json: [] }));
   await page.goto("/dashboard");
   const nav = page.locator("aside nav");
-  // Mesas (E10, ADR-047) joins the primary links of every role that sells.
-  await expect(nav.getByRole("link")).toHaveCount(5);
-  for (const name of ["Caja", "Ventas", "Preparación", "Mesas", "Panel"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
+  // Mesas (E10, ADR-047) joins the primary links of every role that sells. With Conciliación
+  // hidden, Análisis is the only item of its group and renders as a direct link.
+  await expect(nav.getByRole("link")).toHaveCount(6);
+  for (const name of ["Caja", "Ventas", "Preparación", "Mesas", "Panel", "Análisis"]) await expect(nav.getByRole("link", { name, exact: true })).toBeVisible();
   const group = nav.getByRole("button", { name: "Productos y operación", exact: true });
   await expect(group).toHaveAttribute("aria-expanded", "false");
   await expect(nav.getByRole("link", { name: "Catálogo", exact: true })).toHaveCount(0);

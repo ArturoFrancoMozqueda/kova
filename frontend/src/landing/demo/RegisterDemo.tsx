@@ -24,7 +24,7 @@ type CategoryFilter = "all" | ShowcaseCategory;
 const PRODUCTS = REGISTER_DEMO_PRODUCTS;
 const COMPLETE_CART = REGISTER_DEMO_CART;
 
-export default function SweetHomeRegisterDemo({
+export default function RegisterDemo({
   interactive = true,
   autoPlay = false,
   dense = false,

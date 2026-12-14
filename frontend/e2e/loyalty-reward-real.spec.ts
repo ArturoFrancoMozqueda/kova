@@ -154,8 +154,10 @@ test.describe("recompensa aplicada en Caja con API, PostgreSQL y RLS reales", ()
     expect(await storedCount(page, "kova_reward_recovery", "pending")).toBe(0);
     expect(await ordinarySales(page)).toEqual(baselineOrdinarySales);
     const beforeProcessing = await (await page.request.get(`/api/v1/loyalty/customers/${prepared.customerId}`)).json();
-    expect(beforeProcessing.balance).toBe(2);
+    // The sale uses 8 points and earns 8 on the amount actually paid, in the same transaction.
+    expect(beforeProcessing).toMatchObject({ balance: 10, adjustments_pending: false });
     expect(beforeProcessing.entries.filter((entry: { kind: string }) => entry.kind === "redemption")).toHaveLength(1);
+    expect(beforeProcessing.entries.find((entry: { kind: string; sale_order_id: string }) => entry.kind === "accrual" && entry.sale_order_id === order.id)).toMatchObject({ points: 8 });
     const replay = await write(page, "/loyalty/rewards/checkout", submitted, checkoutKey);
     expect(replay).toEqual(order);
     const receipt = await (await page.request.get(`/api/v1/orders/${order.id}/receipt`)).json();
@@ -168,8 +170,7 @@ test.describe("recompensa aplicada en Caja con API, PostgreSQL y RLS reales", ()
 
     await write(page, "/loyalty/process", {});
     const afterProcessing = await (await page.request.get(`/api/v1/loyalty/customers/${prepared.customerId}`)).json();
-    expect(afterProcessing).toMatchObject({ balance: 10, adjustments_pending: false });
-    expect(afterProcessing.entries.find((entry: { kind: string; sale_order_id: string }) => entry.kind === "accrual" && entry.sale_order_id === order.id)).toMatchObject({ points: 8 });
+    expect(afterProcessing).toEqual(beforeProcessing);
     const refundKey = crypto.randomUUID();
     const refundBody = { items: [{ order_item_id: order.items[0].id, quantity: 1 }], reason: "customer_return", refund_payment_method: "manual_card" };
     const refund = await write(page, `/orders/${order.id}/refunds`, refundBody, refundKey);

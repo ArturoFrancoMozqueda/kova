@@ -1,84 +1,112 @@
 import { useId, useState, type ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight, CreditCard, Receipt, ShoppingBag, TrendingUp } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Receipt, ShoppingBag, TrendingUp, createLucideIcon } from "lucide-react";
 import { formatMoney, reasonLabel } from "@/orders/format";
-import { calculateSafeGrowth, MIN_MONEY_BASE } from "@/lib/growth";
+import { calculateSafeGrowth, MIN_COUNT_BASE, MIN_MONEY_BASE, type GrowthResult } from "@/lib/growth";
 import type { BusinessStoryReport, SalesByHourRow, SalesSummary } from "@/reports/types";
 import { formatHourRange, topHoursByNetSales } from "@/reports/hours";
 import { cn } from "@/lib/utils";
 import { chartPalette, RankBars } from "@/components/visual";
+import { TrendArea } from "@/components/charts/TrendArea";
+import { DeltaChip } from "@/components/ui/stat-tile";
 import { DashboardAttention, DashboardViewLink } from "./DashboardSupervision";
 import { salesTrendPoints } from "./visualData";
 import type { DashboardControl } from "./controlTypes";
 
+// Lucide has no cash register; this one follows its 24px, 2px-stroke grid.
+const CashRegister = createLucideIcon("CashRegister", [
+  ["rect", { x: "7", y: "3", width: "10", height: "5", rx: "1", key: "display" }],
+  ["path", { d: "M12 8v3", key: "neck" }],
+  ["path", { d: "M5 11h14l2 10H3z", key: "body" }],
+  ["path", { d: "M8 15h.01M12 15h.01M16 15h.01", key: "keys" }],
+  ["path", { d: "M7 18h10", key: "drawer" }],
+]);
 
-function SalesTrend({ story, hourly, byHour }: { story: BusinessStoryReport; hourly: SalesByHourRow[]; byHour: boolean }) {
+const compactMoney = new Intl.NumberFormat("es-MX", { notation: "compact", maximumFractionDigits: 1 });
+const formatCompactMoney = (value: number) => compactMoney.format(value);
+
+function SalesTrend({ story, hourly, byHour, previousHourly, throughHour, previousLabel }: {
+  story: BusinessStoryReport; hourly: SalesByHourRow[]; byHour: boolean;
+  previousHourly: SalesByHourRow[]; throughHour: number | null; previousLabel: string;
+}) {
   const gradient = useId().replace(/:/g, "");
-  const points = salesTrendPoints(story, hourly, byHour);
+  // Hours that have not happened yet stay out of the line instead of reading
+  // as $0; yesterday is the dashed reference for the whole day.
+  const points = salesTrendPoints(story, hourly, byHour, { throughHour, previousHourly });
+  const elapsed = points.flatMap((point, index) => point.value === null ? [] : [{ ...point, value: point.value, index }]);
+  const comparing = byHour && points.some(point => point.previous !== null);
   const [selection, setSelection] = useState<string | null>(null);
-  const selected = points.find(point => point.id === selection);
-  const low = Math.min(0, ...points.map(point => point.value));
-  const high = Math.max(1, ...points.map(point => point.value));
-  const x = (index: number) => 52 + index / Math.max(1, points.length - 1) * 642;
-  const y = (value: number) => 180 - (value - low) / (high - low) * 154;
-  const line = points.map((point, index) => `${x(index)},${y(point.value)}`).join(" ");
-  const base = y(0);
-  const labelIndices = [...new Set([0, Math.floor((points.length - 1) / 3), Math.floor((points.length - 1) * 2 / 3), points.length - 1])];
+  const selected = elapsed.find(point => point.id === selection);
+  const previousNote = (value: number | null) => comparing && value !== null ? ` · ${previousLabel.toLowerCase()} ${formatMoney(value)}` : "";
   return <div className="rounded-kova-xl border border-kova-border bg-white p-4 sm:p-5">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div><h2 className="font-semibold">Ritmo de ventas</h2><p className="mt-1 text-xs text-kova-muted">{byHour ? "Ventas netas por hora" : "Ventas netas por día"}</p></div>
-      <div className="text-right"><p className="text-sm font-semibold tabular-nums" aria-live="polite">{formatMoney(selected?.value ?? story.summary.net_sales)}</p><p className="mt-1 text-xs text-kova-muted">{selected?.label ?? "Total del periodo"}</p></div>
+      <div className="text-right"><p className="text-sm font-semibold tabular-nums" aria-live="polite">{formatMoney(selected?.value ?? story.summary.net_sales)}</p><p className="mt-1 text-xs text-kova-muted">{selected ? `${selected.label}${previousNote(selected.previous)}` : "Total del periodo"}</p></div>
     </div>
     {points.length ? <>
-      <div className="mt-4 flex gap-3">
-        <div className="relative hidden h-56 w-10 shrink-0 text-right text-[11px] tabular-nums text-kova-muted sm:block" aria-hidden="true">{[high, (high + low) / 2, low].map((value, index) => <span key={index} className="absolute right-0 -translate-y-1/2" style={{ top: `${y(value) / 195 * 100}%` }}>{new Intl.NumberFormat("es-MX", { notation: "compact", maximumFractionDigits: 1 }).format(value)}</span>)}</div>
-        <div className="min-w-0 flex-1">
-          <svg viewBox="45 0 660 195" preserveAspectRatio="none" className="h-44 w-full sm:h-56" role="img" aria-label={`Gráfica de ventas netas ${byHour ? "por hora" : "por día"}`}>
-            <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--kova-blue)" stopOpacity="0.22" /><stop offset="100%" stopColor="var(--kova-blue)" stopOpacity="0.02" /></linearGradient></defs>
-            {[low, (high + low) / 2, high].map((value, index) => <line key={index} x1="52" x2="694" y1={y(value)} y2={y(value)} stroke="var(--kova-border)" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />)}
-            <polygon points={`${x(0)},${base} ${line} ${x(points.length - 1)},${base}`} fill={`url(#${gradient})`} />
-            <polyline points={line} fill="none" stroke="var(--kova-blue)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            {selected && <line x1={x(points.indexOf(selected))} x2={x(points.indexOf(selected))} y1="20" y2="182" stroke="var(--kova-blue)" strokeDasharray="3 4" vectorEffect="non-scaling-stroke" />}
-          </svg>
-          <div className="mb-3 flex justify-between gap-2 text-[11px] tabular-nums text-kova-muted" aria-hidden="true">{labelIndices.map(index => <span key={index}>{byHour ? points[index].label : `${points[index].id.slice(8)}/${points[index].id.slice(5, 7)}`}</span>)}</div>
-        </div>
+      {comparing && <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-kova-muted" aria-label="Leyenda de la gráfica">
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-kova-blue" />Hoy, hasta ahora</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden="true" className="w-4 border-t-2 border-dashed border-kova-tertiary" />{previousLabel}</li>
+      </ul>}
+      <div className="mt-4">
+        <TrendArea
+          label={`Gráfica de ventas netas ${byHour ? "por hora" : "por día"}${comparing ? `, hoy hasta ahora contra ${previousLabel.toLowerCase()}` : ""}`}
+          points={points.map(point => ({ ...point, label: byHour ? point.label : `${point.id.slice(8)}/${point.id.slice(5, 7)}` }))}
+          selectedIndex={selected?.index}
+          formatAxis={formatCompactMoney}
+        />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-kova-border pt-2">
         <label className="text-xs text-kova-muted" htmlFor={`${gradient}-point`}>Consultar {byHour ? "hora" : "día"}</label>
         <select id={`${gradient}-point`} className="min-h-11 max-w-full rounded-kova-md border border-kova-border bg-white px-2 text-xs" value={selected?.id ?? ""} onChange={event => setSelection(event.target.value || null)}>
-          <option value="">Total del periodo</option>{points.map(point => <option key={point.id} value={point.id}>{point.label} · {formatMoney(point.value)}</option>)}
+          <option value="">Total del periodo</option>{elapsed.map(point => <option key={point.id} value={point.id}>{point.label} · {formatMoney(point.value)}{previousNote(point.previous)}</option>)}
         </select>
       </div>
     </> : <div className="flex h-64 items-center justify-center text-sm text-kova-muted">Sin desglose horario disponible.</div>}
   </div>;
 }
 
-export function DashboardVisualOverview({ story, hourly, previous, compareLabel, byHour, control, destinations }: {
+type OverviewCard = { label: string; value: string; icon: typeof TrendingUp; note: string; main?: boolean;
+  delta?: { growth: GrowthResult; current: number; previous: number; format: "money" | "count" } };
+
+export function DashboardVisualOverview({ story, hourly, previous, compareLabel, byHour, control, destinations, previousHourly = [], throughHour = null, previousLabel = "Ayer" }: {
   story: BusinessStoryReport; hourly: SalesByHourRow[]; previous: SalesSummary | null; compareLabel: string;
   byHour: boolean; control: DashboardControl; destinations: readonly { to: string }[];
+  /** Comparison period by hour (yesterday on "Hoy") and the last elapsed hour. */
+  previousHourly?: SalesByHourRow[]; throughHour?: number | null; previousLabel?: string;
 }) {
   const growth = previous && previous.order_count > 0 ? calculateSafeGrowth(Number(story.summary.net_sales), Number(previous.net_sales), { minBase: MIN_MONEY_BASE }) : null;
   const rising = growth?.kind === "pct" && growth.value >= 0;
   const salesArea = control.areas.find(area => area.key === "sales");
   const shifts = salesArea?.status === "ready" ? salesArea.metrics.find(metric => metric.key === "open_shifts")?.value : null;
-  const cards = [
+  // Secondary deltas use the same backend summary as "Ventas netas" (completed
+  // orders and net sales of the comparable period); the ticket is that net over
+  // those orders, the definition the story uses. No base, no delta.
+  const previousTicket = previous && previous.order_count >= MIN_COUNT_BASE ? Number(previous.net_sales) / previous.order_count : null;
+  const cards: OverviewCard[] = [
     { label: "Ventas netas", value: formatMoney(story.summary.net_sales), icon: TrendingUp, main: true, note: previous?.order_count ? `${formatMoney(previous.net_sales)} ${compareLabel}` : "Sin base anterior" },
-    { label: "Ventas", value: story.summary.completed_orders.toLocaleString("es-MX"), icon: ShoppingBag, note: "Completadas en el periodo" },
-    { label: "Ticket promedio", value: formatMoney(story.summary.average_ticket), icon: Receipt, note: "Por venta completada" },
+    { label: "Ventas", value: story.summary.completed_orders.toLocaleString("es-MX"), icon: ShoppingBag, note: "Completadas en el periodo",
+      delta: previous ? { growth: calculateSafeGrowth(story.summary.completed_orders, previous.order_count, { minBase: MIN_COUNT_BASE }), current: story.summary.completed_orders, previous: previous.order_count, format: "count" } : undefined },
+    { label: "Ticket promedio", value: formatMoney(story.summary.average_ticket), icon: Receipt, note: "Por venta completada",
+      delta: previousTicket !== null ? { growth: calculateSafeGrowth(Number(story.summary.average_ticket), previousTicket, { minBase: 1 }), current: Number(story.summary.average_ticket), previous: previousTicket, format: "money" } : undefined },
     // A failed or missing source is "No disponible", never "Sin datos": the
     // owner must not read an outage as an empty drawer.
-    { label: "Turnos abiertos", value: shifts ?? "No disponible", icon: CreditCard, note: shifts == null ? "No pudimos consultar la caja" : "Estado actual de caja" },
+    { label: "Turnos abiertos", value: shifts ?? "No disponible", icon: CashRegister, note: shifts == null ? "No pudimos consultar la caja" : "Estado actual de caja" },
   ];
   return <section aria-label="Tu día" className="mb-5 space-y-4">
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ label, value, icon: Icon, note, main }) => <div key={label} className={cn("min-w-0 rounded-kova-xl border p-3 sm:p-5", main ? "border-kova-ink bg-kova-ink text-white" : "border-kova-border bg-white")}>
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{cards.map(({ label, value, icon: Icon, note, main, delta }) => <div key={label} className={cn("min-w-0 rounded-kova-xl border p-3 sm:p-5", main ? "border-kova-ink bg-kova-ink text-white" : "border-kova-border bg-white")}>
       <div className="flex items-center justify-between gap-2"><p className={cn("text-xs font-medium", main ? "text-white/80" : "text-kova-muted")}>{label}</p><Icon className="h-4 w-4 shrink-0" aria-hidden="true" /></div>
-      <p aria-label={main ? "Ventas netas del periodo" : undefined} className="mt-3 break-words text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value}</p>
+      <p aria-label={main ? "Ventas netas del periodo" : undefined} className="mt-3 break-words font-display text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">{value}</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {main && growth?.kind === "pct" && <span className={cn("inline-flex items-center rounded px-1 py-0.5 text-xs font-semibold", rising ? "bg-emerald-200 text-emerald-950" : "bg-rose-200 text-rose-950")}>{rising ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}{Math.abs(growth.value).toLocaleString("es-MX", { maximumFractionDigits: 1 })}%</span>}
-        <p className={cn("text-[11px]", main ? "text-white/80" : "text-kova-muted")}>{note}</p>
+        {/* One line per card at 390 px: a real delta replaces the generic note;
+            its anchor is the same one the "Ventas netas" note spells out. */}
+        {delta ? <span className="min-w-0"><DeltaChip {...delta} /><span className="sr-only"> {compareLabel}</span></span>
+          : <p className={cn("text-[11px]", main ? "text-white/80" : "text-kova-muted")}>{note}</p>}
       </div>
     </div>)}</div>
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(300px,1fr)]">
-      <SalesTrend key={`${story.summary.start_date}:${story.summary.end_date}:${control.scope.branch_id}`} story={story} hourly={hourly} byHour={byHour} />
+      <SalesTrend key={`${story.summary.start_date}:${story.summary.end_date}:${control.scope.branch_id}`} story={story} hourly={hourly} byHour={byHour}
+        previousHourly={previousHourly} throughHour={throughHour} previousLabel={previousLabel} />
       <DashboardAttention control={control} allowedDestinations={destinations} />
     </div>
   </section>;

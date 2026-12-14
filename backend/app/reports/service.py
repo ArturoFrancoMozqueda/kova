@@ -252,6 +252,28 @@ def _hourly_from_rows(
     return [buckets[hour] for hour in range(24)]
 
 
+def _window_until(
+    db: Session, *, tenant_id: UUID, window: _SaleWindow, cutoff: datetime, tz: ZoneInfo
+) -> _SaleWindow:
+    """The same window truncated at `cutoff` (inclusive).
+
+    Keeps the sale-cohort definition: orders rung by the cutoff with all their
+    refunds, and voids registered by the cutoff (event date), so a partial
+    period is compared against the same elapsed time of another period.
+    """
+    start, end = _local_bounds(window.start_date, window.end_date, tz)
+    cutoff = min(cutoff, end)
+    orders = [order for order in window.orders if _sale_time(order) <= cutoff]
+    kept = {order.id for order in orders}
+    refunds = [refund for refund in window.refunds if refund.order_id in kept]
+    void_count = (
+        repository.void_count_between(db, tenant_id=tenant_id, start=start, end=cutoff)
+        if cutoff >= start
+        else 0
+    )
+    return _SaleWindow(window.start_date, window.end_date, orders, refunds, void_count)
+
+
 def dashboard_reports(
     db: Session,
     *,
@@ -262,11 +284,14 @@ def dashboard_reports(
     previous_end_date: date,
     advanced: bool,
     stock_by_product: dict[UUID, int] | None = None,
+    previous_cutoff: datetime | None = None,
 ) -> dict:
     """Dashboard reads with each order window loaded exactly once.
 
     Same definitions as business_story, sales_summary and sales_by_hour; only
     the duplicated reads of the current and previous windows are shared.
+    With `previous_cutoff` it also returns the previous window truncated at
+    that moment (`previous_comparable_summary`) and its hourly buckets.
     """
     tz = _tenant_timezone(db, tenant_id=tenant_id)
     start_date, end_date = _normalize_range(start_date, end_date, tz)
@@ -298,12 +323,20 @@ def dashboard_reports(
             ),
             stock_by_product=stock_by_product,
         )
-    return {
+    result = {
         "story": story,
         "summary": _summary_from_window(current),
         "previous_summary": _summary_from_window(previous),
         "hourly": _hourly_from_rows(current.orders, current.refunds, tz) if advanced else [],
     }
+    if previous_cutoff is not None:
+        result["previous_comparable_summary"] = _summary_from_window(
+            _window_until(db, tenant_id=tenant_id, window=previous, cutoff=previous_cutoff, tz=tz)
+        )
+        result["previous_hourly"] = (
+            _hourly_from_rows(previous.orders, previous.refunds, tz) if advanced else []
+        )
+    return result
 
 
 def payment_breakdown(

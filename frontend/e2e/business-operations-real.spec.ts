@@ -190,12 +190,6 @@ test.describe("agenda y lealtad con Postgres/RLS reales", () => {
       prepared,
     );
     await page
-      .getByRole("button", { name: "Actualizar movimientos de puntos" })
-      .click();
-    await expect(
-      page.getByRole("status").filter({ hasText: "Movimientos revisados" }),
-    ).toBeVisible();
-    await page
       .getByLabel("Cliente del programa")
       .selectOption(prepared.customer_id);
     await expect(
@@ -257,23 +251,17 @@ test.describe("agenda y lealtad con Postgres/RLS reales", () => {
       .getByLabel("Cliente del programa")
       .selectOption(prepared.customer_id);
     await expect(
-      page.getByText(/Procesa devoluciones o anulaciones pendientes/),
-    ).toBeVisible();
+      page.getByRole("status", { name: "Saldo de puntos" }),
+    ).toHaveText("-4 puntos");
     await expect(
       page.getByRole("button", { name: "Preparar canje de puntos" }),
     ).toBeDisabled();
-    await page
-      .getByRole("button", { name: "Actualizar movimientos de puntos" })
-      .click();
-    await expect(
-      page.getByRole("status", { name: "Saldo de puntos" }),
-    ).toHaveText("-4 puntos");
     const ledger = await (
       await page.request.get(
         `/api/v1/loyalty/customers/${prepared.customer_id}`,
       )
     ).json();
-    expect(ledger.balance).toBe(-4);
+    expect(ledger).toMatchObject({ balance: -4, adjustments_pending: false });
     expect(
       ledger.entries.map((item: { kind: string }) => item.kind).sort(),
     ).toEqual(["accrual", "redemption", "refund"]);

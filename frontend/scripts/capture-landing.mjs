@@ -57,6 +57,9 @@ const story = makeStory({
 const hourly = [240, 380, 560, 460, 620, 480, 540, 560, 980].map((amount, index) => ({
   hour: 9 + index, net_sales: amount.toFixed(2), order_count: [2, 3, 4, 3, 5, 4, 4, 5, 7][index],
 }));
+const previousHourly = [210, 320, 480, 390, 530, 410, 450, 480, 810, 590, 370, 140].map((amount, index) => ({
+  hour: 9 + index, net_sales: amount.toFixed(2), order_count: [2, 2, 4, 2, 4, 3, 4, 3, 8, 5, 3, 1][index],
+}));
 const control = makeControl({
   generated_at: `${date}T23:42:00Z`,
   scope: { kind: "all", branch_id: null, label: "Todo el negocio", can_view_all: true },
@@ -79,14 +82,16 @@ control.areas = control.areas.map(area => {
 // Routes are exact or explicitly parameterized; unknown requests fail capture.
 function payload(url) {
   const path = url.pathname.replace("/api/v1/", "");
-  if (path === "auth/session") return { authenticated: true, feature_flags: {}, tenant_id: "example-business", tenant_name: "Sweet Home", user: { id: "example-owner", email: "example@example.test", tenant_id: "example-business", role: "owner", email_verified: true }, commercial_access: { allowed: true, reason: "active", valid_until: "2026-11-19T23:42:00Z", plan_code: "gestion", features } };
+  if (path === "auth/session") return { authenticated: true, feature_flags: {}, tenant_id: "example-business", tenant_name: "Café Ejemplo", user: { id: "example-owner", email: "example@example.test", tenant_id: "example-business", role: "owner", email_verified: true }, commercial_access: { allowed: true, reason: "active", valid_until: "2026-11-19T23:42:00Z", plan_code: "gestion", features } };
   if (path === "billing/plans") return { tiered_pricing_enabled: true, available_plans: [{ code: "gestion", name: "Gestión", amount_minor_units: 69900, currency: "MXN", interval: "month", tax_inclusive: true, features, limits: { branches: 1, product_image_bytes: 1073741824 } }] };
   if (path === "billing/subscription") return { subscription: { status: "active" }, access: { allowed: true, reason: "active", trialing: false, plan_code: "gestion", features } };
   if (path === "branches") return [{ id: "example-branch", name: "Sucursal principal", address: null, created_at: `${date}T14:00:00Z` }];
-  if (path === "settings/business-profile") return { tenant_id: "example-business", public_name: "Sweet Home", timezone: "America/Mexico_City", locale: "es-MX", currency: "MXN", support_email: null, support_phone: null };
-  if (path === "settings/receipt") return { tenant_id: "example-business", receipt_business_name: "Sweet Home", paper_width_mm: 80, logo_url: null, footer: null, tax_contact_text: null };
+  if (path === "settings/business-profile") return { tenant_id: "example-business", public_name: "Café Ejemplo", timezone: "America/Mexico_City", locale: "es-MX", currency: "MXN", support_email: null, support_phone: null };
+  if (path === "settings/receipt") return { tenant_id: "example-business", receipt_business_name: "Café Ejemplo", paper_width_mm: 80, logo_url: null, footer: null, tax_contact_text: null };
   if (path === "onboarding/state") return { tenant_id: "example-business", completed_count: 0, total_count: 0, steps: [] };
   if (path === "assistant/capabilities") return { enabled: false, inference_ready: false, configuration: false, documents: false, email: false, role: "owner" };
+  if (path === "messaging/readiness") return { status: "not_connected", signup_available: false };
+  if (path === "integrations/readiness") return { cfdi_status: "not_connected" };
   if (path === "hardware/drawer") return { configured: false, online: false, auto_open: false };
   if (path === "catalog/products") return products;
   if (path === "catalog/categories") return [{ id: "hot", name: "Bebidas calientes" }, { id: "cold", name: "Bebidas frías" }, { id: "bakery", name: "Repostería" }, { id: "food", name: "Alimentos" }];
@@ -107,7 +112,10 @@ function payload(url) {
     return end !== date ? { ...story, summary: { ...story.summary, start_date: start, end_date: end, net_sales: "4080.00", gross_sales: "4080.00", completed_orders: 32, average_ticket: "127.50" } } : story;
   }
   if (path === "reports/dashboard") return {
-    story, hourly, previous_summary: { ...summaryFromStory(story), net_sales: "4080.00", gross_sales: "4080.00", order_count: 32 },
+    story, hourly, previous_summary: { ...summaryFromStory(story), net_sales: "5180.00", gross_sales: "5180.00", order_count: 41 },
+    as_of: `${date}T17:42:00-06:00`,
+    previous_comparable_summary: { ...summaryFromStory(story), net_sales: "4080.00", gross_sales: "4080.00", order_count: 32, average_ticket: "127.50" },
+    previous_hourly: previousHourly,
     timezone: "America/Mexico_City", active_catalog_count: products.length,
     tracked_inventory_count: stock.length, low_stock_items: stock.filter(item => item.is_low_stock),
     active_employee_count: 2, closed_shift_count: 0, billing: null,
@@ -166,6 +174,7 @@ try {
         await globalThis.document.fonts.ready;
         await Promise.all([...globalThis.document.images].map(img => img.decode().catch(() => {})));
         globalThis.window.scrollTo(0, 0);
+        globalThis.document.getElementById("contenido-principal")?.scrollTo(0, 0);
       });
       // Focus the actual analysis overview, after the branch summary. Nothing
       // is removed or restyled; this is the app at its natural scroll position.

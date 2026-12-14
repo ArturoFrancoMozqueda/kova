@@ -10,6 +10,11 @@ from starlette.types import Message, Receive, Scope, Send
 # caps (512 KB logo, 1 MB image).
 MAX_REQUEST_BYTES = 2 * 1024 * 1024
 
+INVALID_LENGTH_DETAIL = "No pudimos leer el envío. Intenta de nuevo."
+TOO_LARGE_DETAIL = (
+    "El archivo o los datos enviados son demasiado grandes. Usa un archivo más ligero."
+)
+
 
 class _BodyTooLarge(Exception):
     pass
@@ -37,13 +42,13 @@ class BodySizeLimitMiddleware:
             try:
                 declared = int(content_length)
             except ValueError:
-                await self._reject(400, "Invalid Content-Length", scope, receive, send)
+                await self._reject(400, INVALID_LENGTH_DETAIL, scope, receive, send)
                 return
             if declared < 0:
-                await self._reject(400, "Invalid Content-Length", scope, receive, send)
+                await self._reject(400, INVALID_LENGTH_DETAIL, scope, receive, send)
                 return
             if declared > limit:
-                await self._reject(413, "Request body too large", scope, receive, send)
+                await self._reject(413, TOO_LARGE_DETAIL, scope, receive, send)
                 return
 
         received = 0
@@ -60,7 +65,7 @@ class BodySizeLimitMiddleware:
         try:
             await self.app(scope, limited_receive, send)
         except _BodyTooLarge:
-            await self._reject(413, "Request body too large", scope, receive, send)
+            await self._reject(413, TOO_LARGE_DETAIL, scope, receive, send)
 
     @staticmethod
     async def _reject(

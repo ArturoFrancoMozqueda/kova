@@ -320,9 +320,9 @@ describe("Preparación y emisión", () => {
     fireEvent.click(
       screen.getByRole("checkbox", { name: /Revisé el receptor/ }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Emitir CFDI Live" }));
+    fireEvent.click(screen.getByRole("button", { name: "Emitir factura real" }));
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Confirmar emisión fiscal Live",
+      "Confirmar factura real",
     );
     expect(screen.getByRole("dialog")).toHaveTextContent("timbrado fiscal");
     expect(issueCfdi).not.toHaveBeenCalled();
@@ -423,7 +423,7 @@ describe("Documentos y cancelación", () => {
       />,
     );
     expect(
-      screen.getByText("Test · Sin validez fiscal · $116.00"),
+      screen.getByText("Modo de prueba (sin validez fiscal) · $116.00"),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Descargar XML" }));
     await waitFor(() =>
@@ -585,7 +585,7 @@ describe("Ambientes y protección contra emisión duplicada", () => {
           onConnectionLabel={vi.fn()}
         />,
       );
-      expect(await screen.findByLabelText("Ambiente fiscal")).toHaveValue(
+      expect(await screen.findByLabelText("Modo de facturación")).toHaveValue(
         "test",
       );
       fireEvent.click(screen.getByRole("button", { name: "Preparar emisión" }));
@@ -619,7 +619,7 @@ describe("Ambientes y protección contra emisión duplicada", () => {
         onConnectionLabel={vi.fn()}
       />,
     );
-    expect(await screen.findByLabelText("Ambiente fiscal")).toHaveValue("test");
+    expect(await screen.findByLabelText("Modo de facturación")).toHaveValue("test");
     expect(
       screen.getByRole("button", { name: "Preparar emisión" }),
     ).toBeDisabled();

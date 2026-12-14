@@ -11,7 +11,7 @@ import {
   appointmentTimezoneLabel,
   formatAppointmentTime,
 } from "@/appointments/timezone";
-import { BookingError, publicBookingRequest } from "./api";
+import { BookingError, bookingErrorMessage, publicBookingRequest } from "./api";
 import { addDays, dateKey, DatePicker } from "./DatePicker";
 import { tableStatusText } from "./tableStatus";
 
@@ -123,9 +123,7 @@ export function PublicTableRequest({
       .catch((e) => {
         if (!c.signal.aborted)
           setArrivalError(
-            e instanceof Error
-              ? e.message
-              : "No pudimos consultar los horarios.",
+            bookingErrorMessage(e, "No pudimos consultar los horarios."),
           );
       })
       .finally(() => {
@@ -159,7 +157,7 @@ export function PublicTableRequest({
     } catch (e) {
       if (alive.current) {
         setError(
-          e instanceof Error ? e.message : "No pudimos enviar tu solicitud.",
+          bookingErrorMessage(e, "No pudimos enviar tu solicitud."),
         );
         if (e instanceof BookingError && e.status === 409)
           setAttempt((a) => a + 1);

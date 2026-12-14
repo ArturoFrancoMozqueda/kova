@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { LogoMark } from "@/components/brand/Logo";
 import { formatMoney } from "@/orders/format";
 import { copy } from "@/i18n/messages";
-import { SWEET_HOME_CASH_REGISTER, SWEET_HOME_REPORTS } from "@/landing/demo/sweetHome";
+import { DEMO_CASH_REGISTER, DEMO_REPORTS } from "@/landing/demo/demoBusiness";
 
 const p = copy.landing.problem;
 
@@ -29,9 +29,9 @@ export function TicketPaper({
   );
 }
 
-/** Mini corte de Sweet Home: la respuesta limpia a la pila de recortes. */
+/** Mini corte del negocio ficticio del demo: la respuesta limpia a la pila de recortes. */
 export function ProblemTicket() {
-  const amounts = [SWEET_HOME_REPORTS.netSales, SWEET_HOME_CASH_REGISTER.expectedCashAfter];
+  const amounts = [DEMO_REPORTS.netSales, DEMO_CASH_REGISTER.expectedCashAfter];
   return (
     <TicketPaper className="lp-problem-ticket" style={{ width: "100%", maxWidth: 320 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>

@@ -39,6 +39,12 @@ class DashboardOverviewResponse(BaseModel):
     advanced_reports_available: bool = True
     hourly: list[SalesByHourRow]
     previous_summary: SalesSummaryResponse
+    # The current period always ends now. These compare it against the previous
+    # period up to the same elapsed time ("a esta hora"), never against the
+    # previous period complete, so a morning never reads as a fake drop.
+    as_of: datetime
+    previous_comparable_summary: SalesSummaryResponse
+    previous_hourly: list[SalesByHourRow]
     timezone: str
     active_catalog_count: int = Field(ge=0)
     tracked_inventory_count: int = Field(ge=0)
@@ -112,7 +118,8 @@ def _overview(db: Session, *, membership: Membership, period: DashboardPeriod):
     # tenant timezone. No cache or request state survives this DB session.
     profile = db.get(BusinessProfile, tenant_id)
     tz = tenant_timezone(db, tenant_id=tenant_id)
-    today = datetime.now(tz).date()
+    now = datetime.now(tz)
+    today = now.date()
     days = {"day": 1, "week": 7, "month": 30}[period]
     start = today - timedelta(days=days - 1)
     previous_end = start - timedelta(days=1)
@@ -133,12 +140,15 @@ def _overview(db: Session, *, membership: Membership, period: DashboardPeriod):
         previous_end_date=previous_end,
         advanced=advanced,
         stock_by_product={UUID(item["product_id"]): item["stock_on_hand"] for item in stock},
+        # Same wall-clock time on the previous window's last local day.
+        previous_cutoff=datetime.combine(previous_end, now.time(), tzinfo=tz),
     )
     story = BusinessStoryReportResponse.model_validate(
         business_story_copy(reports["story"])
     ) if advanced else None
     summary = SalesSummaryResponse.model_validate(reports["summary"])
     previous = SalesSummaryResponse.model_validate(reports["previous_summary"])
+    comparable = SalesSummaryResponse.model_validate(reports["previous_comparable_summary"])
     hourly = reports["hourly"]
     active_catalog_count = (
         db.query(func.count(Product.id))
@@ -169,6 +179,9 @@ def _overview(db: Session, *, membership: Membership, period: DashboardPeriod):
         advanced_reports_available=advanced,
         hourly=hourly,
         previous_summary=previous,
+        as_of=now,
+        previous_comparable_summary=comparable,
+        previous_hourly=reports["previous_hourly"],
         timezone=str(tz),
         active_catalog_count=active_catalog_count,
         tracked_inventory_count=len(stock),

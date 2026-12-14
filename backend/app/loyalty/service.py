@@ -1,6 +1,7 @@
 """Internal-only points, derived from immutable source records under branch serialization."""
 
 import hashlib
+import logging
 from decimal import ROUND_FLOOR, Decimal
 from uuid import uuid4
 
@@ -19,6 +20,8 @@ from app.orders.models import Order, Refund
 from app.shared.exceptions import bad_request, conflict, not_found
 from app.tenants.models import Tenant
 
+logger = logging.getLogger(__name__)
+
 
 def _lock(db, tenant_id):
     branch_id = active_branch_id(db, tenant_id)
@@ -27,6 +30,16 @@ def _lock(db, tenant_id):
         {"key": f"loyalty:{tenant_id}:{branch_id}"},
     )
     return branch_id
+
+
+def _try_lock(db, tenant_id, branch_id):
+    """Same branch key as ``_lock`` without waiting: callers already hold sale locks."""
+    return bool(
+        db.execute(
+            text("SELECT pg_try_advisory_xact_lock(hashtextextended(:key,0))"),
+            {"key": f"loyalty:{tenant_id}:{branch_id}"},
+        ).scalar()
+    )
 
 
 def _customer(db, tenant_id, customer_id, *, active=False):
@@ -348,13 +361,17 @@ def _adjust_sale(db, tenant_id, accrual, *, limit=100):
     return created
 
 
+def _admitted(db, tenant_id):
+    return (
+        db.query(Tenant.id).filter_by(id=tenant_id, is_active=True).first() is not None
+        and get_billing_access_status(db, tenant_id=tenant_id).allowed
+    )
+
+
 def process(db, tenant_id, *, limit=100):
     """Ordinary RLS session, explicit tenant+branch; no network. Caller owns commit."""
     branch_id = _lock(db, tenant_id)
-    if (
-        not db.query(Tenant.id).filter_by(id=tenant_id, is_active=True).first()
-        or not get_billing_access_status(db, tenant_id=tenant_id).allowed
-    ):
+    if not _admitted(db, tenant_id):
         return 0
     budget = min(max(limit, 1), 100)
     created = 0
@@ -363,6 +380,27 @@ def process(db, tenant_id, *, limit=100):
         created += _adjust_sale(db, tenant_id, accrual, limit=budget - created)
         if created >= budget:
             return created
+    rows = (
+        _accrual_candidates(db, tenant_id, branch_id)
+        .order_by(Order.created_at, Order.id)
+        .limit(budget - created)
+        .all()
+    )
+    for sale, policy in rows:
+        row = _accrue(db, tenant_id, branch_id, sale, policy)
+        if row is None:
+            continue
+        created += 1
+        # Pending adjustments remain discoverable if this pass exhausted its bounded ledger budget.
+        if created < budget:
+            created += _adjust_sale(db, tenant_id, row, limit=budget - created)
+        if created >= budget:
+            break
+    return created
+
+
+def _accrual_candidates(db, tenant_id, branch_id):
+    """Eligible sales without an accrual, paired with the revision current at registration."""
     revision = aliased(LoyaltyPolicyRevision)
     later = aliased(LoyaltyPolicyRevision)
     missing = ~exists().where(
@@ -377,7 +415,7 @@ def process(db, tenant_id, *, limit=100):
         later.version > revision.version,
         later.effective_at <= Order.created_at,
     ).correlate(Order, revision)
-    rows = (
+    return (
         db.query(Order, revision)
         .join(
             revision,
@@ -408,36 +446,74 @@ def process(db, tenant_id, *, limit=100):
             missing,
             latest_for_sale,
         )
-        .order_by(Order.created_at, Order.id)
-        .limit(budget - created)
-        .all()
     )
-    for sale, policy in rows:
-        if not _authorized(db, tenant_id, branch_id, policy):
-            continue
-        # Match refund/void service lock order; source changes cannot race the points snapshot.
-        db.query(Order).filter_by(
-            tenant_id=tenant_id, branch_id=branch_id, id=sale.id
-        ).with_for_update().one()
-        row = LoyaltyEntry(
-            tenant_id=tenant_id,
-            branch_id=branch_id,
-            customer_id=sale.customer_id,
-            sale_order_id=sale.id,
-            policy_revision_id=policy.id,
-            kind="accrual",
-            source_id=sale.id,
-            points=_points(sale.total_amount, policy),
-        )
-        db.add(row)
-        db.flush()
-        created += 1
-        # Pending adjustments remain discoverable if this pass exhausted its bounded ledger budget.
-        if created < budget:
-            created += _adjust_sale(db, tenant_id, row, limit=budget - created)
-        if created >= budget:
-            break
-    return created
+
+
+def _accrue(db, tenant_id, branch_id, sale, policy):
+    if not _authorized(db, tenant_id, branch_id, policy):
+        return None
+    # Match refund/void service lock order; source changes cannot race the points snapshot.
+    db.query(Order).filter_by(
+        tenant_id=tenant_id, branch_id=branch_id, id=sale.id
+    ).with_for_update().one()
+    row = LoyaltyEntry(
+        tenant_id=tenant_id,
+        branch_id=branch_id,
+        customer_id=sale.customer_id,
+        sale_order_id=sale.id,
+        policy_revision_id=policy.id,
+        kind="accrual",
+        source_id=sale.id,
+        points=_points(sale.total_amount, policy),
+    )
+    db.add(row)
+    db.flush()
+    return row
+
+
+def settle_sale(db, tenant_id, order):
+    """Credit or reverse one sale's points inside the caller's sale/refund/void transaction.
+
+    Same rules as ``process`` (revision current at registration, active authorizer, plan
+    eligibility, active customer, commercial access); the unique ledger effect keeps a
+    retried or replayed sale from crediting twice. It never waits and never fails the
+    caller: when the branch ledger is busy (policy, redemption, processing or reward
+    checkout in flight) or anything goes wrong, the effect stays pending and ``process``
+    materializes it later. Callers that hold sale/product locks must not block here.
+    """
+    if order is None or order.customer_id is None or not order.loyalty_eligible:
+        return 0
+    branch_id = order.branch_id
+    try:
+        with db.begin_nested():
+            if not _try_lock(db, tenant_id, branch_id) or not _admitted(db, tenant_id):
+                return 0
+            created = 0
+            accrual = (
+                db.query(LoyaltyEntry)
+                .filter_by(
+                    tenant_id=tenant_id, branch_id=branch_id, kind="accrual", source_id=order.id
+                )
+                .first()
+            )
+            if accrual is None:
+                candidate = (
+                    _accrual_candidates(db, tenant_id, branch_id)
+                    .filter(Order.id == order.id)
+                    .first()
+                )
+                if candidate is not None:
+                    accrual = _accrue(db, tenant_id, branch_id, *candidate)
+                    if accrual is not None:
+                        created += 1
+            if accrual is not None:
+                created += _adjust_sale(db, tenant_id, accrual)
+            return created
+    except Exception as error:
+        # The savepoint is already rolled back; the sale itself must still commit.
+        # Log only the error class: driver messages can carry row values.
+        logger.warning("loyalty.settle_deferred reason=%s", type(error).__name__)
+        return 0
 
 
 def redeem(db, tenant_id, user_id, customer_id, body, key):

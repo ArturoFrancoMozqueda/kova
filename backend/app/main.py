@@ -19,8 +19,31 @@ from app.db import assert_rls_active
 from app.middleware.body_size import BodySizeLimitMiddleware
 from app.middleware.csrf import csrf_middleware
 from app.middleware.security_headers import security_headers_middleware
-from app.observability.logging import configure_logging, request_context_middleware
+from app.observability.logging import (
+    configure_logging,
+    get_request_id,
+    request_context_middleware,
+)
 from app.observability.sentry import init_sentry
+
+_SERVER_ERROR_DETAIL = (
+    "Tuvimos un problema de nuestro lado. Espera unos segundos e inténtalo de nuevo. "
+    "Si continúa, comparte la referencia {reference} con soporte."
+)
+
+
+def _server_error_response(request: Request) -> JSONResponse:
+    request_id = get_request_id(request)
+    reference = "".join(char for char in request_id if char.isalnum())[:8].upper()
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": _SERVER_ERROR_DETAIL.format(reference=reference),
+            "reference": reference,
+        },
+        headers={"x-request-id": request_id},
+    )
+
 
 _DEFAULT_SECRET_KEY = "change-me-in-production-use-a-long-random-string"
 _DEFAULT_EMAIL_FROM = "onboarding@resend.dev"
@@ -147,7 +170,7 @@ def _construct_app(*, lazy_routes: bool = False) -> FastAPI:
     _hide_docs = settings.app_env == "production"
     app = FastAPI(
         lifespan=assistant_ingest_lifespan,
-        title="POS API",
+        title="Kova API",
         version="0.0.1",
         docs_url=None if _hide_docs else "/docs",
         redoc_url=None if _hide_docs else "/redoc",
@@ -207,23 +230,19 @@ def _construct_app(*, lazy_routes: bool = False) -> FastAPI:
         _error_logger.exception(
             "database_error", extra={"path": request.url.path, "method": request.method}
         )
-        return JSONResponse(status_code=500, content={"detail": "Database error"})
+        return _server_error_response(request)
 
     @app.exception_handler(Exception)
     async def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         _error_logger.exception(
             "unhandled_error", extra={"path": request.url.path, "method": request.method}
         )
-        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+        return _server_error_response(request)
 
     if not lazy_routes:
         from app.route_registry import include_routes
 
         include_routes(app)
-
-    @app.get("/")
-    def root() -> dict[str, str]:
-        return {"app": "pos-backend", "env": settings.app_env}
 
     return app
 

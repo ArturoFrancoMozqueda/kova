@@ -156,7 +156,7 @@ def test_checkout_uses_server_catalog_and_existing_idempotency(
                            json={"plan_code": "gestion" if code == "esencial" else "esencial"},
                            headers=key)
     assert conflict.status_code == 400
-    assert "Idempotency key reused" in conflict.json()["detail"]
+    assert "Esta operación ya se registró con otros datos" in conflict.json()["detail"]
 
 
 def test_exclusive_tax_price_cannot_charge_a_promised_final_price(client, new_owner, monkeypatch):

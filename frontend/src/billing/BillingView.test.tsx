@@ -11,6 +11,7 @@ const reconcileCheckout = vi.fn();
 const invalidateBillingSubscription = vi.fn();
 const startCheckout = vi.fn();
 const cancelSubscription = vi.fn();
+const startBillingPortal = vi.fn();
 const trackCheckoutStateViewed = vi.fn();
 
 vi.mock("./api", () => ({
@@ -26,7 +27,7 @@ vi.mock("./api", () => ({
   invalidateBillingSubscription: () => invalidateBillingSubscription(),
   startCheckout: (...args: unknown[]) => startCheckout(...args),
   cancelSubscription: () => cancelSubscription(),
-  startBillingPortal: vi.fn(),
+  startBillingPortal: () => startBillingPortal(),
 }));
 
 // Grant billing view + manage so the full view renders.
@@ -274,7 +275,7 @@ describe("BillingView plan and period trust", () => {
 
 
 describe("BillingView existing subscription payment recovery", () => {
-  it.each(["past_due", "unpaid"])("offers recovery instead of duplicate checkout for %s", async (status) => {
+  it.each(["unpaid"])("offers recovery instead of duplicate checkout for %s", async (status) => {
     const result = billing({ status });
     result.access = { ...result.access, allowed: false, reason: status, trialing: false, trial_ends_at: null };
     getBillingSubscription.mockResolvedValue(result);
@@ -284,6 +285,62 @@ describe("BillingView existing subscription payment recovery", () => {
     expect(screen.getByRole("link", { name: "Contactar soporte" })).toHaveAttribute("href", expect.stringMatching(/^mailto:/));
     expect(screen.queryByText("Tu suscripción está activa")).not.toBeInTheDocument();
     expect(startCheckout).not.toHaveBeenCalled();
+  });
+
+  function pastDue(graceEndsAt: string | null, portal: boolean) {
+    const result = billing({ status: "past_due", past_due_at: "2026-07-01T00:00:00Z", grace_period_ends_at: graceEndsAt });
+    result.portal_available = portal;
+    result.access = { ...result.access, allowed: graceEndsAt !== null && new Date(graceEndsAt).getTime() > Date.now(), reason: "past_due", trialing: false, trial_ends_at: null, grace_period_ends_at: graceEndsAt };
+    return result;
+  }
+
+  it("shows one payment-failed card with a countdown and the portal as primary action", async () => {
+    const graceEndsAt = new Date(Date.now() + (30 * 60 + 10) * 60_000).toISOString();
+    getBillingSubscription.mockResolvedValue(pastDue(graceEndsAt, true));
+    startBillingPortal.mockReturnValue(new Promise(() => {}));
+    renderBilling();
+    const card = await screen.findByRole("region", { name: copy.billingView.paymentFailedTitle });
+    expect(within(card).getByText(copy.billingView.paymentFailedCountdown("1 día y 6 horas"))).toBeVisible();
+    expect(within(card).getByText(`${copy.billingView.paymentFailedDeadline}:`, { exact: false })).toBeVisible();
+    const primary = within(card).getByRole("button", { name: copy.billingView.updatePaymentMethod });
+    expect(within(card).getByRole("link", { name: copy.billingView.paymentFailedHelp })).toHaveAttribute("href", expect.stringMatching(/^mailto:/));
+    // The card owns recovery: no duplicate portal entry, support block or new checkout.
+    expect(screen.queryByRole("button", { name: "Administrar suscripción" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tu suscripción tiene un pago pendiente/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Activar por/ })).not.toBeInTheDocument();
+    fireEvent.click(primary);
+    expect(startBillingPortal).toHaveBeenCalledOnce();
+    expect(await within(card).findByRole("button", { name: copy.billingView.openingPaymentMethod })).toBeDisabled();
+    expect(startCheckout).not.toHaveBeenCalled();
+  });
+
+  it("says the grace period ended without inventing a new deadline", async () => {
+    getBillingSubscription.mockResolvedValue(pastDue("2026-07-03T00:00:00Z", true));
+    renderBilling();
+    const card = await screen.findByRole("region", { name: copy.billingView.paymentFailedTitle });
+    expect(within(card).getByText(copy.billingView.paymentFailedExpired)).toBeVisible();
+    expect(within(card).getByRole("button", { name: copy.billingView.updatePaymentMethod })).toBeEnabled();
+  });
+
+  it("falls back to support when the payment portal is not available", async () => {
+    getBillingSubscription.mockResolvedValue(pastDue(null, false));
+    renderBilling();
+    const card = await screen.findByRole("region", { name: copy.billingView.paymentFailedTitle });
+    expect(within(card).getByText(copy.billingView.pastDueBanner)).toBeVisible();
+    expect(within(card).getByText(copy.billingView.paymentFailedNoPortal)).toBeVisible();
+    expect(within(card).getByRole("link", { name: copy.billingView.checkoutSupport })).toHaveAttribute("href", expect.stringMatching(/^mailto:/));
+    expect(within(card).queryByRole("button", { name: copy.billingView.updatePaymentMethod })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["incomplete_expired", "Pago inicial no completado"],
+    ["paused", "En pausa"],
+    ["some_future_stripe_status", "En revisión"],
+  ])("labels the %s status in Spanish and never shows the raw value", async (status, label) => {
+    getBillingSubscription.mockResolvedValue(activeBilling({ status }));
+    renderBilling();
+    expect(await screen.findByText(label)).toBeVisible();
+    expect(screen.queryByText(status)).not.toBeInTheDocument();
   });
 
   it.each(["canceled", "incomplete"])("preserves checkout for %s subscriptions", async (status) => {
@@ -312,7 +369,9 @@ it("does not claim activation if checkout rejects an existing pending-payment su
   renderBilling();
   fireEvent.click(await screen.findByRole("button", { name: "Activar por $299 MXN/mes" }));
   await waitFor(() => expect(invalidateBillingSubscription).toHaveBeenCalled());
-  expect(await screen.findAllByText(/Tu suscripción tiene un pago pendiente/)).toHaveLength(2);
+  // The toast explains the rejection; the payment-failed card owns the recovery action.
+  expect(await screen.findAllByText(/Tu suscripción tiene un pago pendiente/)).toHaveLength(1);
+  expect(screen.getByRole("heading", { name: copy.billingView.paymentFailedTitle })).toBeVisible();
   expect(screen.queryByText("Tu suscripción ya está activa. Actualizamos su estado.")).not.toBeInTheDocument();
 });
 
@@ -357,6 +416,11 @@ it("requires explicit tier selection and sends the selected plan", async () => {
   expect(checkout).toBeDisabled();
   fireEvent.click(screen.getByRole("radio", { name: /Esencial/ }));
   expect(screen.getByText("IVA incluido en la mensualidad.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: /Gestión/ }));
+  // Owner-facing storage uses the everyday unit, never "GiB".
+  expect(screen.getByText(/Fotos de productos: hasta 1 GB de archivos originales/)).toBeInTheDocument();
+  expect(screen.queryByText(/GiB/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: /Esencial/ }));
   fireEvent.click(screen.getByRole("button", { name: /Activar por \$399/ }));
   await waitFor(() => expect(startCheckout).toHaveBeenCalledWith("esencial"));
   expect(screen.queryByText(copy.billingView.noSubscriptionBanner)).not.toBeInTheDocument();

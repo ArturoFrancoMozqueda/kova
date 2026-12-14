@@ -1,15 +1,17 @@
-// Sweet Home — datos demo de la landing pública.
+// Café Ejemplo — datos demo de la landing pública.
 // Única fuente de verdad del negocio ficticio que recorre toda la landing
-// (brief: docs/claude/landing-visual-brief.md, sección 3). La venta de $186
+// (brief: docs/claude/landing-visual-brief.md, sección 3). El nombre es
+// deliberadamente ficticio: no debe coincidir con un cliente real ni con un
+// negocio que firme un testimonio (testimonials.data.ts). La venta de $186
 // debe ser rastreable en POS → Inventario → Caja → Reportes.
 // Estos datos NUNCA se importan fuera de frontend/src/landing/.
 import { copy } from "@/i18n/messages";
 
-const t = copy.landing.sweetHome;
+const t = copy.landing.demoBusiness;
 
-export type SweetHomeCategoryId = "bebidas" | "reposteria";
+export type DemoCategoryId = "bebidas" | "reposteria";
 
-export type SweetHomeIconId =
+export type DemoIconId =
   | "latte-vainilla"
   | "americano"
   | "chocolate"
@@ -19,20 +21,20 @@ export type SweetHomeIconId =
   | "concha"
   | "panque";
 
-export type SweetHomeProduct = {
+export type DemoProduct = {
   id: string;
   name: string;
   price: number;
-  categoryId: SweetHomeCategoryId;
-  iconId: SweetHomeIconId;
+  categoryId: DemoCategoryId;
+  iconId: DemoIconId;
 };
 
-export const SWEET_HOME_BUSINESS = {
+export const DEMO_BUSINESS = {
   name: t.shopName,
   tagline: t.tagline,
 } as const;
 
-export const SWEET_HOME_PRODUCTS: readonly SweetHomeProduct[] = [
+export const DEMO_PRODUCTS: readonly DemoProduct[] = [
   { id: "latte-vainilla", name: t.products.latteVainilla, price: 58, categoryId: "bebidas", iconId: "latte-vainilla" },
   { id: "americano", name: t.products.americano, price: 42, categoryId: "bebidas", iconId: "americano" },
   { id: "chocolate", name: t.products.chocolate, price: 55, categoryId: "bebidas", iconId: "chocolate" },
@@ -43,34 +45,34 @@ export const SWEET_HOME_PRODUCTS: readonly SweetHomeProduct[] = [
   { id: "panque", name: t.products.panque, price: 45, categoryId: "reposteria", iconId: "panque" },
 ] as const;
 
-export type SweetHomeSaleLine = { productId: string; qty: number };
+export type DemoSaleLine = { productId: string; qty: number };
 
 /** La venta que lo mueve todo: $186 en efectivo, atendida por Sofía. */
-export const SWEET_HOME_ACTIVE_SALE = {
+export const DEMO_ACTIVE_SALE = {
   lines: [
     { productId: "latte-vainilla", qty: 1 },
     { productId: "cheesecake", qty: 1 },
     { productId: "galleta-avena", qty: 2 },
-  ] as readonly SweetHomeSaleLine[],
+  ] as readonly DemoSaleLine[],
   paymentMethod: "cash",
   attendedBy: t.employee,
   timeLabel: "5:42 PM",
 } as const;
 
-export function sweetHomeSaleTotal(
-  lines: readonly SweetHomeSaleLine[] = SWEET_HOME_ACTIVE_SALE.lines,
+export function demoSaleTotal(
+  lines: readonly DemoSaleLine[] = DEMO_ACTIVE_SALE.lines,
 ): number {
   return lines.reduce((sum, line) => {
-    const product = SWEET_HOME_PRODUCTS.find((p) => p.id === line.productId);
+    const product = DEMO_PRODUCTS.find((p) => p.id === line.productId);
     return sum + (product ? product.price * line.qty : 0);
   }, 0);
 }
 
-export const SWEET_HOME_SALE_TOTAL = sweetHomeSaleTotal();
+export const DEMO_SALE_TOTAL = demoSaleTotal();
 
 // Solo repostería lleva seguimiento de stock (el inventario real muestra
 // "Productos con seguimiento"; las bebidas no aparecen en el preview).
-export const SWEET_HOME_INVENTORY = {
+export const DEMO_INVENTORY = {
   lowStockCount: 1,
   items: [
     { productId: "cheesecake", stockBefore: 6, sold: 1, stockAfter: 5, threshold: 5, low: true },
@@ -81,7 +83,7 @@ export const SWEET_HOME_INVENTORY = {
   alertProductId: "cheesecake",
 } as const;
 
-export const SWEET_HOME_CASH_REGISTER = {
+export const DEMO_CASH_REGISTER = {
   employee: t.employee,
   openedAtLabel: "8:00 AM",
   openingCash: 500,
@@ -94,7 +96,7 @@ export const SWEET_HOME_CASH_REGISTER = {
   newMovementTimeLabel: "5:42 PM",
 } as const;
 
-export const SWEET_HOME_REPORTS = {
+export const DEMO_REPORTS = {
   netSales: 4820,
   cashTotal: 1740,
   cardTotal: 3080,
@@ -121,7 +123,7 @@ export const SWEET_HOME_REPORTS = {
   ],
 } as const;
 
-export const SWEET_HOME_EMPLOYEES = [
+export const DEMO_EMPLOYEES = [
   { name: t.employee, role: "cashier", active: true },
   { name: t.owner, role: "owner", active: false },
 ] as const;

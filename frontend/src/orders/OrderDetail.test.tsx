@@ -560,7 +560,7 @@ describe("OrderDetail", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
     fireEvent.click(screen.getByLabelText(/revierte el inventario/i));
-    fireEvent.click(screen.getByRole("button", { name: /cancelar orden/i }));
+    fireEvent.click(screen.getByRole("button", { name: /cancelar venta/i }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       "/api/v1/orders/order-1/void",

@@ -108,6 +108,15 @@ export const test = base.extend<GuardFixtures>({
             } });
             return;
           }
+          // The sidebar names the fiscal destination after the CFDI connection
+          // ("Solicitudes de factura" only when connected). Fiscal scenarios override it.
+          if (request.method() === "GET" && pathname === "/api/v1/integrations/readiness") {
+            await route.fulfill({ json: {
+              cfdi_status: "not_connected", terminal_status: "not_connected", can_issue_cfdi: false,
+              can_charge_terminal: false, issuer: null, validation_scope: "format_only",
+            } });
+            return;
+          }
           if (request.method() === "GET" && pathname === "/api/v1/loyalty/program") {
             await route.fulfill({ json: { business_name: "Negocio de prueba", policy: { enabled: false, spend_amount: null, points_per_step: null, version: 0 }, reward: null, enrollment: { enabled: false, version: 0 }, appearance: { color: "#0F1117", use_business_logo: true, version: 0, logo_url: null } } }); return;
           }

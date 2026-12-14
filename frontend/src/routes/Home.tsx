@@ -428,7 +428,7 @@ function FAQ({
 
 /* ─── Pricing ────────────────────────────────────────────────────────────── */
 function formatImageLimit(bytes: number): string {
-  return bytes >= 1_073_741_824 ? `${bytes / 1_073_741_824} GiB` : `${bytes / 1_000_000} MB`;
+  return bytes >= 1_073_741_824 ? `${bytes / 1_073_741_824} GB` : `${bytes / 1_000_000} MB`;
 }
 
 // La landing solo anuncia la oferta vigente Esencial/Gestión. Nombres, precios,
@@ -573,7 +573,7 @@ function Footer({
           </div>
         </div>
         <div style={{ marginTop: 64, paddingTop: 24, borderTop: "0.5px solid var(--hairline-color)", display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--text-tertiary)", flexWrap: "wrap", gap: 16 }}>
-          <span>{t.footer.copyright}</span>
+          <span>{t.footer.copyright(new Date().getFullYear())}</span>
           <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
             <Link to="/login" onClick={onLoginClick} style={footerLinkStyle}>{t.footer.login}</Link>
             <Link to="/privacy" style={footerLinkStyle}>{t.footer.privacy}</Link>

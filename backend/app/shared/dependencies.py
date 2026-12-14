@@ -55,12 +55,12 @@ def get_current_session(
 
     session = auth_repo.get_session_by_id(db, UUID(session_id))
     if not session or session.revoked_at:
-        raise unauthorized("Session revoked")
+        raise unauthorized("Tu sesión se cerró. Inicia sesión de nuevo.")
     expires_at = session.expires_at
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=UTC)
     if expires_at <= datetime.now(UTC):
-        raise unauthorized("Session expired")
+        raise unauthorized("Tu sesión venció. Inicia sesión de nuevo.")
 
     user = auth_repo.get_user_by_id(db, UUID(user_id))
     if not user or not user.is_active:
@@ -68,7 +68,7 @@ def get_current_session(
 
     membership = auth_repo.get_membership(db, user_id=user.id, tenant_id=UUID(tenant_id))
     if not membership:
-        raise forbidden("No active membership for this tenant")
+        raise forbidden("Tu cuenta ya no tiene acceso a este negocio. Pide acceso al dueño.")
 
     from app.branches.scope import bind_branch
 

@@ -19,7 +19,7 @@ export const workspaceGroups: readonly { id: WorkspaceGroupId; paths: readonly s
   { id: "sales", paths: ["/settings/public-catalog", "/commercial-requests", "/quotes", "/shifts"] },
   { id: "customers", paths: ["/customers", "/appointments", "/loyalty", "/cupones", "/crm", "/inbox", "/service-cases", "/followups"] },
   { id: "operation", paths: ["/operations-queue", "/catalog", "/inventory", "/purchasing", "/replenishment"] },
-  { id: "analysis", paths: ["/reports", "/expenses", "/reconciliation", "/assistant"] },
+  { id: "analysis", paths: ["/reports", "/expenses", "/assistant"] },
   { id: "settings", paths: ["/settings", "/settings/channels", "/automations", "/settings/billing", "/settings/integrations"] },
 ];
 

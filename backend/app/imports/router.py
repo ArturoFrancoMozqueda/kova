@@ -60,7 +60,9 @@ def import_catalog(
             file_format=file_format,
         )
     if not idempotency_key:
-        raise bad_request("Idempotency-Key header is required")
+        raise bad_request(
+            "No pudimos identificar esta operación. Actualiza la página e intenta de nuevo."
+        )
     status_code, body = service.commit_catalog_import(
         db,
         tenant_id=membership.tenant_id,

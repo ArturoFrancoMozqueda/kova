@@ -12,7 +12,7 @@ test.describe("automatización comercial con API, Postgres y RLS reales", () => 
     "Requiere el stack efímero local de integración",
   );
 
-  test("cotización, tareas, cliente, catálogo, reposición y conciliación conservan sus efectos reales", async ({
+  test("cotización, tareas, cliente, catálogo y reposición conservan sus efectos reales", async ({
     page,
     browser,
     baseURL,
@@ -308,27 +308,12 @@ test.describe("automatización comercial con API, Postgres y RLS reales", () => 
     expect(purchases).toHaveLength(1);
     expect(purchases[0].status).toBe("pending");
 
+    // Reconciliation is hidden until it reads a real bank statement format.
     await page.goto("/reconciliation");
-    const csv = `settled_at,gross_amount,fee_amount,net_amount,currency,payment_method,reference\n${new Date().toISOString()},100.00,3.00,97.00,MXN,manual_card,***1234`;
-    await page
-      .getByLabel("Archivo CSV de liquidaciones")
-      .setInputFiles({
-        name: "liquidacion-local.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(csv),
-      });
-    await page.getByRole("button", { name: "Revisar archivo" }).click();
-    await page
-      .getByRole("checkbox", { name: "Importar fila 2", exact: true })
-      .check();
-    await page
-      .getByRole("button", { name: "Importar 1 movimientos seleccionados" })
-      .click();
-    await page.getByRole("button", { name: "Buscar pagos candidatos" }).click();
-    await page
-      .getByRole("button", { name: "Confirmar vínculo", exact: true })
-      .click();
-    await expect(page.getByText("Conciliado", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Todavía no disponible" }),
+    ).toBeVisible();
+    await expect(page.getByLabel("Archivo CSV de liquidaciones")).toHaveCount(0);
     const sale = await (
       await page.request.get(`/api/v1/orders/${prepared.sale_id}`)
     ).json();

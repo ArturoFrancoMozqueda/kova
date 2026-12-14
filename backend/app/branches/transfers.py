@@ -221,7 +221,9 @@ def create_transfer(
     ctx=Depends(require_commercial_access(Permission.INVENTORY_ADJUST)),
 ):
     if not key:
-        raise bad_request("Idempotency-Key header is required")
+        raise bad_request(
+            "No pudimos identificar esta operación. Actualiza la página e intenta de nuevo."
+        )
     user, membership, _ = ctx
     status, result = transfer_stock(db, membership, user.id, body, key)
     response.status_code = status

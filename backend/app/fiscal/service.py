@@ -326,7 +326,10 @@ def close_period(
     )
     if overlapping:
         if overlapping.period_start != period_start or overlapping.period_end != resolved_end:
-            raise conflict("The requested period overlaps an existing global draft")
+            raise conflict(
+                "El periodo se cruza con un borrador de factura global existente. Elige otro "
+                "periodo."
+            )
         response_body = _json_safe(_batch_body(db, tenant_id=tenant_id, batch=overlapping))
         idempotency_service.store(
             db,
@@ -459,7 +462,7 @@ def record_individual_invoice_status(
         db, tenant_id=tenant_id, order_id=order_id, lock=True
     )
     if not snapshot:
-        raise not_found("Sale not found")
+        raise not_found("No encontramos esta venta. Actualiza la lista de ventas.")
     current = repo.latest_individual_invoice_event(
         db, tenant_id=tenant_id, order_id=order_id
     )
@@ -524,7 +527,7 @@ def get_individual_invoice_status(
 ) -> dict[str, Any]:
     snapshot = repo.get_order_snapshot(db, tenant_id=tenant_id, order_id=order_id)
     if not snapshot:
-        raise not_found("Sale not found")
+        raise not_found("No encontramos esta venta. Actualiza la lista de ventas.")
     event = repo.latest_individual_invoice_event(
         db, tenant_id=tenant_id, order_id=order_id
     )
@@ -550,7 +553,7 @@ def get_individual_invoice_status(
 def get_batch(db: Session, *, tenant_id: UUID, batch_id: UUID) -> dict[str, Any]:
     batch = repo.get_batch(db, tenant_id=tenant_id, batch_id=batch_id)
     if not batch:
-        raise not_found("Global draft not found")
+        raise not_found("No encontramos este borrador de factura global. Actualiza la página.")
     return _batch_body(db, tenant_id=tenant_id, batch=batch)
 
 
@@ -602,9 +605,9 @@ def _csv_safe(value: object) -> str:
 def accountant_report_csv(db: Session, *, tenant_id: UUID, batch_id: UUID) -> tuple[bytes, str]:
     batch = repo.get_batch(db, tenant_id=tenant_id, batch_id=batch_id)
     if not batch:
-        raise not_found("Global draft not found")
+        raise not_found("No encontramos este borrador de factura global. Actualiza la página.")
     if batch.status != "closed":
-        raise conflict("Only closed global drafts can be exported")
+        raise conflict("Cierra el borrador de factura global antes de exportarlo.")
 
     rows = repo.accountant_report_rows(db, tenant_id=tenant_id, batch_id=batch.id)
     tenant = tenant_repo.get_by_id(db, tenant_id)
@@ -625,7 +628,10 @@ def accountant_report_csv(db: Session, *, tenant_id: UUID, batch_id: UUID) -> tu
     if len(rows) != batch.order_count or any(
         value != _money(getattr(batch, field)) for field, value in reconciled.items()
     ):
-        raise conflict("Global draft rows do not reconcile with the closed batch")
+        raise conflict(
+            "Las partidas del borrador no cuadran con el cierre. Escribe a soporte antes de "
+            "exportarlo."
+        )
 
     output = io.StringIO(newline="")
     writer = csv.writer(output, lineterminator="\r\n")
@@ -744,11 +750,11 @@ def accountant_package_zip(
 ) -> tuple[bytes, str]:
     batch = repo.get_batch(db, tenant_id=tenant_id, batch_id=batch_id)
     if not batch:
-        raise not_found("Global draft not found")
+        raise not_found("No encontramos este borrador de factura global. Actualiza la página.")
     if batch.status != "closed":
-        raise conflict("Only closed global drafts can be exported")
+        raise conflict("Cierra el borrador de factura global antes de exportarlo.")
     if batch.package_schema_version != "accountant-package-v2":
-        raise conflict("Legacy closes only support the legacy CSV export")
+        raise conflict("Este cierre solo se puede exportar en el formato CSV anterior.")
 
     operations = repo.accountant_operation_rows(db, tenant_id=tenant_id, batch_id=batch.id)
     items = repo.accountant_item_rows(db, tenant_id=tenant_id, batch_id=batch.id)
@@ -758,12 +764,18 @@ def accountant_package_zip(
         db, tenant_id=tenant_id, order_ids=order_ids
     )
     if len(operations) != batch.order_count or len(adjustments) != batch.adjustment_count:
-        raise conflict("Accountant package rows do not reconcile with the closed batch")
+        raise conflict(
+            "Las partidas del paquete contable no cuadran con el cierre. Escribe a soporte antes "
+            "de exportarlo."
+        )
     operation_total = sum(
         (snapshot.total_amount for _, snapshot, _ in operations), Decimal("0")
     )
     if _money(operation_total) != _money(batch.total_amount):
-        raise conflict("Accountant package operation totals do not reconcile")
+        raise conflict(
+            "Los totales de operaciones del paquete contable no cuadran. Escribe a soporte antes "
+            "de exportarlo."
+        )
     operation_refunds = sum(
         (assignment.refund_total_amount for assignment, _, _ in operations),
         Decimal("0"),
@@ -776,11 +788,17 @@ def accountant_package_zip(
         _money(operation_refunds) != _money(batch.refund_total_amount)
         or _money(operation_net) != _money(batch.net_total_amount)
     ):
-        raise conflict("Accountant package refund totals do not reconcile")
+        raise conflict(
+            "Los totales de devoluciones del paquete contable no cuadran. Escribe a soporte antes "
+            "de exportarlo."
+        )
     if _money(sum((item.line_total_amount for item in items), Decimal("0"))) != _money(
         batch.total_amount
     ):
-        raise conflict("Accountant package item totals do not reconcile")
+        raise conflict(
+            "Los totales por producto del paquete contable no cuadran. Escribe a soporte antes de "
+            "exportarlo."
+        )
     signed_adjustments = _money(
         sum(
             (
@@ -794,11 +812,16 @@ def accountant_package_zip(
         )
     )
     if signed_adjustments != _money(batch.adjustment_total_amount):
-        raise conflict("Accountant package adjustments do not reconcile")
+        raise conflict(
+            "Los ajustes del paquete contable no cuadran. Escribe a soporte antes de exportarlo."
+        )
     if _money(batch.net_total_amount + signed_adjustments) != _money(
         batch.adjusted_net_amount
     ):
-        raise conflict("Accountant package adjusted total does not reconcile")
+        raise conflict(
+            "El total ajustado del paquete contable no cuadra. Escribe a soporte antes de "
+            "exportarlo."
+        )
 
     operation_rows: list[list[object]] = []
     for assignment, snapshot, order in operations:
@@ -1014,7 +1037,9 @@ def auto_close_due_periods(
     from app.tenants.feature_flags import FISCAL_GLOBAL_DRAFTS, is_feature_killed
 
     if is_feature_killed(FISCAL_GLOBAL_DRAFTS):
-        raise HTTPException(status_code=403, detail="Fiscal global drafts are disabled")
+        raise HTTPException(
+            status_code=403, detail="La factura global no está activada para tu negocio."
+        )
     current = (now or datetime.now(UTC)).astimezone(FISCAL_TIMEZONE)
     candidates = repo.auto_close_candidates(db, limit=tenant_limit)
     created = replayed = skipped = failures = 0

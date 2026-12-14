@@ -136,3 +136,18 @@ it("keeps tables read-only without connection and explains an empty floor", asyn
   expect(await screen.findByText("Aún no tienes mesas")).toBeInTheDocument();
   expect(screen.getByText("Pide a gerencia que agregue las mesas del local.")).toBeInTheDocument();
 });
+
+it("shows product photos like Caja, and a category monogram without one", async () => {
+  api.floor.mockResolvedValue(floor({ t1: tab() }));
+  api.products.mockResolvedValue([
+    { ...product, image_url: "/api/v1/catalog/products/latte/image?v=1", category_id: "drinks" },
+    { ...product, id: "cookie", name: "Galleta", image_url: null, category_id: null },
+  ]);
+  renderView("/mesas?mesa=t1");
+  const panel = await screen.findByRole("region", { name: "Cuenta de Mesa 1" });
+  const latte = await within(panel).findByRole("button", { name: "Agregar Latte" });
+  expect(latte.querySelector("img")).not.toBeNull();
+  expect(within(latte).queryByTestId("product-monogram")).toBeNull();
+  const cookie = within(panel).getByRole("button", { name: "Agregar Galleta" });
+  expect(within(cookie).getByTestId("product-monogram")).toHaveTextContent("GA");
+});

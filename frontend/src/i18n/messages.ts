@@ -13,6 +13,8 @@ export const copy = {
     network: "Parece que no hay conexión. Revisa tu internet e inténtalo de nuevo.",
     permission: "Tu cuenta no tiene permiso para esto. Pídeselo a tu gerente o al dueño.",
     server: "Tuvimos un problema de nuestro lado. Espera unos segundos e inténtalo de nuevo.",
+    serverWithReference: (reference: string) =>
+      `Tuvimos un problema de nuestro lado. Espera unos segundos e inténtalo de nuevo. Si continúa, comparte la referencia ${reference} con soporte.`,
     unexpected: "Algo salió mal. Intenta de nuevo.",
   },
   landing: {
@@ -24,7 +26,7 @@ export const copy = {
       questions: "Preguntas",
       price: "Planes",
       login: "Iniciar sesión",
-      goToDashboard: "Ir al dashboard",
+      goToDashboard: "Ir al panel",
       createAccount: "Probar gratis",
       menuOpen: "Abrir menú",
       menuClose: "Cerrar menú",
@@ -44,33 +46,6 @@ export const copy = {
       caption: "En tu computadora, tablet o celular.",
       pricingFrom: "Desde",
       trialBadge: `${BILLING_TRIAL_LABEL} gratis · Sin tarjeta`,
-    },
-    benefits: {
-      eyebrow: "Lo esencial, conectado",
-      title: "Menos cuentas a mano. Más claridad en cada turno.",
-      items: [
-        {
-          title: "Cobra rápidamente",
-          body: "Registra ventas en efectivo, transferencia, tarjeta manual o pagos divididos sin perder el orden.",
-          consequence: "La fila avanza y cada pago queda en su lugar.",
-          image: "/showcase/register.png",
-          alt: "Caja de Kova con productos, ticket y métodos de pago.",
-        },
-        {
-          title: "Evita quedarte sin producto",
-          body: "Cada venta descuenta automáticamente el inventario y te avisa cuando algo necesita atención.",
-          consequence: "Sabes qué reponer antes de perder una venta.",
-          image: "/showcase/inventory.png",
-          alt: "Inventario de Kova con existencias y una alerta de existencias bajas.",
-        },
-        {
-          title: "Cierra con claridad",
-          body: "Consulta ventas, efectivo esperado, productos más vendidos y mejores horarios desde una sola vista.",
-          consequence: "Terminas el día sabiendo cuánto debe haber en caja.",
-          image: "/showcase/shifts.png",
-          alt: "Turno de caja en Kova con efectivo esperado y movimientos.",
-        },
-      ],
     },
     // Funciones agrupadas por el trabajo que resuelven. `feature` es el código
     // de plan que la habilita (o null si viene en todos); la etiqueta de plan
@@ -100,6 +75,17 @@ export const copy = {
             { title: "Existencias y alertas", body: "Cada venta descuenta stock y Kova te avisa qué está por agotarse.", feature: "inventory" },
             { title: "Compras y proveedores", body: "Prepara compras a tus proveedores y recibe la mercancía directo a tu inventario, sin volver a capturar las existencias.", feature: "purchasing" },
             { title: "Reposición sugerida", body: "Kova propone qué reponer según tu stock real; tú apruebas antes de comprar.", feature: "advanced_reports" },
+          ],
+        },
+        {
+          id: "prepara",
+          title: "Recetas, producción y costo real",
+          line: "Para lo que preparas u horneas: sabes qué insumos salieron y cuánto te costó cada pieza.",
+          items: [
+            { title: "Insumos y unidades", body: "Registra leche, café o harina en gramos, mililitros o piezas, aunque no los vendas directamente.", feature: "inventory" },
+            { title: "Recetas al vender", body: "Define qué lleva cada producto. Cada venta descuenta sus insumos, también los cambios por extras o tipo de leche.", feature: "inventory" },
+            { title: "Producción por lote", body: "Registra cada horneada con las piezas que salieron y su merma. Los insumos salen una sola vez y las piezas entran a tu inventario.", feature: "inventory" },
+            { title: "Costo real", body: "Con el costo de tus insumos, cada venta y cada lote guardan cuánto te costó producirlos.", feature: "inventory" },
           ],
         },
         {
@@ -197,7 +183,7 @@ export const copy = {
       ],
       closing: "Menos trabajo disperso. Más tiempo para atender y dirigir tu negocio.",
       // Contrato compartido por Ticket.tsx; el componente toma sus montos del
-      // demo documentado de Sweet Home, no de este bloque de copy.
+      // demo documentado del negocio ficticio, no de este bloque de copy.
       ticketTitle: "Corte del día",
       ticketLines: ["Ventas del día", "Efectivo esperado"],
       ticketTotalLabel: "Descuadre",
@@ -215,8 +201,10 @@ export const copy = {
         { label: "Ticket promedio", value: "$112.80" },
       ],
     },
-    sweetHome: {
-      shopName: "Sweet Home",
+    // Negocio ficticio de las mini-interfaces de la landing. No debe coincidir
+    // con un cliente real ni con quien firma un testimonio.
+    demoBusiness: {
+      shopName: "Café Ejemplo",
       tagline: "Cafetería & Repostería",
       employee: "Sofía",
       owner: "Mariana",
@@ -253,6 +241,12 @@ export const copy = {
       lowStockCount: (n: number) => `${n} con existencias bajas`,
       saleMovement: "Venta · Efectivo",
       bestHoursSummary: (range: string) => `Tus mejores horas: ${range}`,
+      recipeLabel: (product: string) => `Receta · ${product}`,
+      recipeLines: [
+        { name: "Leche entera", qty: "240 ml" },
+        { name: "Café", qty: "18 g" },
+      ],
+      recipeCost: "Costo por bebida",
     },
     story: {
       kicker: "Mira lo que pasa con una sola venta",
@@ -263,32 +257,8 @@ export const copy = {
         { title: "Ves el día completo", line: "Tu día, explicado.", callout: "Análisis listo para decidir." },
       ],
     },
-    // Copy reutilizable para la narrativa "Una venta lo mueve todo": tres pasos
-    // siguen la misma venta de $186 y cierran con el análisis del dueño.
-    saleStory: {
-      kicker: "Una venta lo mueve todo",
-      title: "Cobras una vez. Kova acomoda el resto.",
-      line: "Ya viste Kova por dentro. Ahora sigue una sola venta de $186 en Sweet Home y mira cómo el mismo cobro acomoda tu inventario y tu caja — sin capturar nada dos veces.",
-      steps: [
-        {
-          eyebrow: "La venta",
-          title: "Cobras en segundos, sin complicarte.",
-          body: "Un latte, un cheesecake y dos galletas: cierras en $186, cobras en efectivo y el recibo queda listo. La venta ya quedó registrada.",
-        },
-        {
-          eyebrow: "El inventario",
-          title: "El stock baja solo, en el mismo momento.",
-          body: "Cada producto de esa venta sale de tu inventario sin captura aparte. El Cheesecake de fresa cruza su mínimo y Kova te avisa antes de que se acabe en hora pico.",
-        },
-        {
-          eyebrow: "La caja",
-          title: "Tu turno cuadra peso por peso.",
-          body: "Los $186 en efectivo entran al turno y tu efectivo esperado sube de $1,854 a $2,040. Al cerrar sabes cuánto debe haber en caja, sin sumar tickets.",
-        },
-      ],
-    },
-    // Cinematic showcase (laptop mockup) — used on the landing and on the
-    // standalone /kova-showcase-video export route. Section captions reuse
+    // Cinematic showcase (laptop mockup) — used only by the development-only
+    // /kova-showcase-video export route. Section captions reuse
     // `story.steps`; only the wrapper + final CTA copy live here.
     showcase: {
       eyebrow: "Kova en acción",
@@ -298,78 +268,6 @@ export const copy = {
       ctaTitle: "Deja de adivinar.",
       ctaLine: "Conoce exactamente qué pasa en tu negocio.",
       ctaButton: "Empieza gratis",
-    },
-    // Copy reutilizable del recorrido cinematográfico; aquí se conservan las
-    // leyendas del scrub aunque esa composición ya no se monte en la landing.
-    film: {
-      posterAlt:
-        "Kova cobrando una venta: el carrito con su total, el método de pago y el aviso de venta completada.",
-      captureLabel: "Vista real del producto",
-      chapters: {
-        caja: {
-          eyebrow: "Caja",
-          title: "De carrito a cobrado",
-          line: "Busca o escanea, arma el ticket y registra efectivo, transferencia o tarjeta manual.",
-        },
-        inventario: {
-          eyebrow: "Inventario",
-          title: "Ajusta sin salir del piso",
-          line: "Cada producto con su umbral, y el movimiento queda registrado con su motivo.",
-        },
-        turnos: {
-          eyebrow: "Turnos",
-          title: "El corte cuadra, o te dice por qué",
-          line: "Al cerrar sabes si hay faltante — no lo descubres al día siguiente.",
-        },
-        analisis: {
-          eyebrow: "Análisis",
-          title: "Tus números, ya explicados",
-          line: "Cuándo vendes más, qué producto mueve el negocio y cómo te pagan.",
-        },
-      },
-      note: "Las cifras en pantalla son de un negocio real usando Kova.",
-    },
-    // Copy reutilizable para cerrar una historia de venta con el análisis del
-    // dueño. El título no cambia — e2e/seo.spec asserta "Conoce exactamente".
-    ownerDashboard: {
-      kicker: "Al final del día",
-      title: "Conoce exactamente qué pasa en tu negocio.",
-      line: "La venta de las 5:42 PM ya está en tus totales, junto a tus productos más vendidos y tus horas fuertes. Esto es lo que ves cada noche — sin perseguir tickets ni cuadrar Excel.",
-    },
-    bento: {
-      kicker: "Todo en una sola app",
-      title: "Lo que Kova hace por ti todos los días.",
-      body: "Para negocios de mostrador que quieren cobrar rápido, no perder producto y decidir con números reales — no con corazonadas.",
-      roleOwner: "Dueño",
-      roleManager: "Gerente",
-      roleCashier: "Cajero",
-      items: [
-        { title: "Registra cada cobro", line: "Efectivo, transferencia, tarjeta manual y pagos divididos sin perder el orden." },
-        { title: "Inventario que avisa", line: "Cada venta descuenta stock y te muestra qué producto necesita atención." },
-        { title: "Caja cuadrada", line: "Apertura, cierre y efectivo esperado para saber cuánto debe haber en caja." },
-        { title: "Análisis que cuenta", line: "Qué se vende, cuándo se mueve más y por dónde entra el dinero." },
-        { title: "Sin internet, sin pausa", line: "Sigue cobrando aunque la señal falle; Kova sincroniza cuando vuelve." },
-        { title: "Equipo con roles", line: "Dueño, gerente y cajero, cada quien con el acceso que necesita." },
-      ],
-    },
-    diff: {
-      eyebrow: "La diferencia",
-      title: "Kova no se queda en cobrar. Te ayuda a dirigir.",
-      columns: [
-        { tag: "Soluciones de pago", name: "Clip · Mercado Pago", body: "Excelentes para aceptar tarjeta — pero al cerrar el día, sigues sumando tickets a mano." },
-        { tag: "POS globales", name: "Loyverse · Poster POS", body: "Útiles para operar, pero menos enfocados en el día a día del negocio mexicano." },
-      ],
-      kova: {
-        tag: "Kova",
-        name: "Control de toda tu operación, hecho para México",
-        points: [
-          "Caja, inventario, equipo y análisis en una sola app",
-          "Precio fijo, sin comisión por venta",
-          "Funciona sin internet · sin hardware obligatorio",
-        ],
-      },
-      punch: "Los demás te ayudan a cobrar. Kova te dice qué está pasando con lo que cobras.",
-      disclaimer: "Comparativo con base en información pública disponible; sujeto a validación.",
     },
     finalCta: {
       title: "Haz más fácil el día a día de tu negocio.",
@@ -383,23 +281,6 @@ export const copy = {
     },
     testimonials: {
       stripAria: "Lo que dicen negocios que usan Kova",
-    },
-    // Sección "¿Es para mí?" (#comercios). `fit` es la clave estable para
-    // estilos/orden; `tag` es la etiqueta visible es-MX. Las etiquetas de
-    // honestidad (incluido "todavía no es tu app") son deliberadas: decir a
-    // quién NO le queda Kova es parte del argumento de confianza.
-    builtFor: {
-      eyebrow: "¿Es para mí?",
-      title: "Hecho para negocios que venden todos los días.",
-      body: "Si cobras de mostrador, manejas un catálogo de productos y quieres dejar de operar a mano, Kova encaja con tu negocio. Esto es lo que ya funciona hoy:",
-      types: [
-        { name: "Cafeterías", body: "Cafés de especialidad, bebidas frías y pan dulce. Cobros rápidos en hora pico, con extras como tamaños o leches sin batallar.", tag: "Recomendado", fit: "recommended" },
-        { name: "Panaderías", body: "Venta por pieza, mostrador ágil, inventario claro y cierre de caja sin sumar tickets ni hacer cuentas a mano.", tag: "Recomendado", fit: "recommended" },
-        { name: "Food trucks", body: "Vende aunque la señal esté flojita o saltes de plaza a plaza. Cuando recuperas internet, las ventas se suben solas.", tag: "Compatible", fit: "compatible" },
-        { name: "Tiendas pequeñas", body: "Catálogo simple, varios métodos de pago e inventario a la vista. Ideal para misceláneas, abarrotes o concept stores.", tag: "Compatible", fit: "compatible" },
-        { name: "Restaurantes de mostrador", body: "Perfecto para barras, taquerías, polleras, fondas y loncherías. Si tu flujo es por comanda a cocina con mesas, todavía no es tu app.", tag: "Caso por caso", fit: "case-by-case" },
-        { name: "Servicios y emprendimientos", body: "Útil si vendes productos o servicios sueltos en bazares, ferias o desde casa. No reemplaza una agenda de citas por hora.", tag: "Caso por caso", fit: "case-by-case" },
-      ],
     },
     // Canal de WhatsApp (lib/whatsapp.ts). Gateado: nada de esto se muestra
     // mientras WHATSAPP_PHONE esté vacío.
@@ -415,9 +296,10 @@ export const copy = {
       title: "Lo importante antes de empezar.",
       items: [
         { q: "¿Necesito comprar algún aparato?", a: "No. Kova funciona en el navegador de la computadora, tablet o celular que ya tienes en el mostrador. Sin lectores obligatorios, sin equipo en renta y sin contratos de hardware." },
-        { q: "¿Kova funciona para mi negocio?", a: "Kova está hecho para cafeterías, panaderías y negocios de mostrador que venden productos y cobran en caja. Si necesitas mesas, comandas complejas o citas por horario, escríbenos y te decimos con honestidad si encaja con tu operación." },
+        { q: "¿Kova funciona para mi negocio?", a: "Kova está hecho para cafeterías, panaderías y negocios de mostrador que venden productos y cobran en caja. También incluye cuentas abiertas por mesa con envío a preparación y una agenda de citas por persona o espacio. Todavía no maneja plano del local, comandas impresas, propinas ni cobro parcial de una cuenta; si tu operación depende de eso, escríbenos y te decimos con honestidad si encaja." },
         { q: "¿Kova funciona sin internet?", a: "Sí, para la caja preparada en ese dispositivo. Si se cae la señal, la venta queda guardada localmente y Kova intenta sincronizarla cuando vuelve la conexión. Configura tu catálogo y abre el turno con conexión antes de operar offline." },
         { q: "¿Cómo cargo mis productos?", a: "Puedes capturarlos directamente o subirlos con una plantilla de Excel o CSV. Empieza por los que más vendes y completa el catálogo sobre la marcha." },
+        { q: "¿Puedo llevar recetas e insumos?", a: "Sí, en todos los planes. Registras tus insumos en gramos, mililitros o piezas, defines qué lleva cada producto y cada venta o lote de producción los descuenta. Si capturas el costo de tus insumos, Kova guarda cuánto te costó lo que vendiste o produjiste." },
         { q: "¿Cuánto tardo en empezar a cobrar?", a: "El camino son cuatro pasos: creas tu cuenta, cargas tus productos, abres tu turno y cobras. Puedes hacer tu primera venta el mismo día que empiezas." },
         { q: "¿Qué incluyen los planes?", a: "Esencial reúne caja, turnos y cortes, inventario, resumen de ventas y menú digital con QR. Gestión añade pedidos y solicitudes desde el menú, cotizaciones, compras y proveedores, análisis del negocio, reposición sugerida y lealtad. Ambos incluyen una sucursal; consulta precios y límites en la sección de planes." },
         { q: "¿Qué pasa cuando termina la prueba?", a: "Eliges Esencial o Gestión para seguir usando las funciones operativas. La suscripción es mensual y Kova confirma la activación después del pago en Stripe." },
@@ -468,7 +350,7 @@ export const copy = {
       contactBody: "¿Tienes dudas o quieres confirmar si Kova encaja con tu negocio? Te contestamos por correo o WhatsApp.",
       whatsapp: "Escríbenos por WhatsApp",
       login: "Iniciar sesión",
-      copyright: "© 2026 kova · hecho en México 🇲🇽",
+      copyright: (year: number) => `© ${year} Kova · hecho en México 🇲🇽`,
       privacy: "Privacidad",
       terms: "Términos",
       security: "Seguridad",
@@ -497,7 +379,7 @@ export const copy = {
     reports: "Análisis",
     billing: "Suscripción",
     dashboard: "Panel",
-    inventorySummary: "Controla stock, alertas de existencias bajas, conteos y ajustes.",
+    inventorySummary: "Controla existencias, alertas de inventario bajo, conteos y ajustes.",
     shiftsSummary: "Abre turnos, registra movimientos de efectivo y cierra la reconciliación.",
     ordersSummary: "Revisa recibos, devoluciones y cancelaciones.",
     reportsSummary: "Entiende qué cambió, por qué importa y qué conviene hacer hoy.",
@@ -554,7 +436,7 @@ export const copy = {
     orders: "Ventas",
     avgTicket: "Ticket promedio",
     refunds: "Devoluciones",
-    perCompletedOrder: "Por orden completada",
+    perCompletedOrder: "Por venta completada",
     grossSuffix: (amount: string) => `${amount} bruto`,
     previousPeriod: "Periodo anterior",
     noComparison: "Sin comparación todavía",
@@ -570,12 +452,12 @@ export const copy = {
     paymentBreakdown: "Cómo te pagaron",
     paymentBreakdownBasis: "Cobros antes de devoluciones",
     noPaymentsToday: "Sin pagos en el periodo",
-    topProducts: "Productos top",
+    topProducts: "Más vendidos",
     noSalesToday: "Sin ventas en el periodo",
     topHoursTitle: "Tus mejores horas",
     topHoursSubtitle: "Cuándo entra más dinero — refuerza personal e inventario en estas ventanas.",
     topHoursBadge: "Top 3",
-    topHoursOrders: (n: number) => `${n} ${n === 1 ? "orden" : "órdenes"}`,
+    topHoursOrders: (n: number) => `${n} ${n === 1 ? "venta" : "ventas"}`,
     topHoursShareOfDay: (pct: number) => `${pct}% del periodo`,
     topHoursViewMore: "Ver análisis por hora",
     topHoursEmpty: "Sin ventas por hora en este periodo",
@@ -611,6 +493,12 @@ export const copy = {
     vsYesterday: "vs ayer",
     vsLastWeek: "vs 7 días anteriores",
     vsLastMonth: "vs 30 días anteriores",
+    // The current period is still running: compare it with the previous one
+    // up to the same hour, never with the previous period complete.
+    vsYesterdaySoFar: "vs ayer a esta hora",
+    vsLastWeekSoFar: "vs 7 días anteriores a esta hora",
+    vsLastMonthSoFar: "vs 30 días anteriores a esta hora",
+    yesterdayLabel: "Ayer",
     periodDay: "Hoy",
     periodWeek: "7 días",
     periodMonth: "30 días",
@@ -625,13 +513,13 @@ export const copy = {
     onboardingDoneDismiss: "Entendido",
     onboardingHide: "Ocultar",
     onboardingStep1Label: `Activa el ${STANDARD_PLAN.name}`,
-    onboardingStep1Desc: `Conserva caja, inventario, análisis y ventas offline por ${STANDARD_PLAN_PRICE_LABEL}.`,
+    onboardingStep1Desc: `Conserva caja, inventario, análisis y ventas sin conexión por ${STANDARD_PLAN_PRICE_LABEL}.`,
     onboardingStep1Action: "Abrir suscripción",
     onboardingStep2Label: "Agrega productos vendibles",
     onboardingStep2Desc: "Crea los productos que aparecerán en la caja para cobrar rápido.",
     onboardingStep2Action: "Ir al catálogo",
     onboardingStep3Label: "Activa inventario donde importa",
-    onboardingStep3Desc: "Activa seguimiento de stock y umbrales para los productos que lo necesitan.",
+    onboardingStep3Desc: "Activa seguimiento de existencias y umbrales para los productos que lo necesitan.",
     onboardingStep3Action: "Abrir inventario",
     onboardingStep4Label: "Haz tu primera venta",
     onboardingStep4Desc: "Abre la caja y cobra a un cliente.",
@@ -641,7 +529,7 @@ export const copy = {
         business_profile: "Confirma los datos de tu negocio",
         receipt_settings: "Prepara el recibo del cliente",
         first_product: "Agrega tu primer producto vendible",
-        inventory: "Controla stock donde se agota",
+        inventory: "Controla existencias donde se agotan",
         open_shift: "Abre tu primer turno de caja",
         first_sale: "Cobra la primera venta",
         billing: "Activa el plan Standard",
@@ -661,7 +549,7 @@ export const copy = {
         business_profile: "Revisar datos",
         receipt_settings: "Editar recibo",
         first_product: "Crear producto",
-        inventory: "Activar stock",
+        inventory: "Activar existencias",
         open_shift: "Abrir turno",
         first_sale: "Abrir caja",
         billing: "Ver suscripción",
@@ -671,7 +559,7 @@ export const copy = {
     storyHeadlineNoYesterday: "Hay ventas registradas, pero aún no hay periodo comparable.",
     nextActionsTitle: "Qué hacer ahora",
     actionRestockTitle: "Reabastece pronto",
-    actionRestockDesc: (names: string) => `Bajo stock: ${names}.`,
+    actionRestockDesc: (names: string) => `Existencias bajas: ${names}.`,
     actionRestockCta: "Abrir inventario",
     actionReviewRefundsTitle: "Revisa devoluciones",
     actionReviewRefundsDesc: (n: number) =>
@@ -682,7 +570,7 @@ export const copy = {
     actionStartSellingCta: "Abrir caja",
     actionPromoteTopTitle: "Impulsa tu producto estrella",
     actionPromoteTopDesc: (name: string) =>
-      `${name} lidera las ventas del periodo. Considera destacarlo o asegurar stock.`,
+      `${name} lidera las ventas del periodo. Considera destacarlo o asegurar existencias.`,
     actionPromoteTopCta: "Ver catálogo",
     actionStaffPeakTitle: "Refuerza personal en tu hora pico",
     actionStaffPeakDesc: (hour: string) => `${hour} es tu ventana de más venta del periodo.`,
@@ -706,7 +594,7 @@ export const copy = {
     healthHowSummary: "¿Cómo se calcula?",
     healthHowIntro: "El puntaje combina cuatro señales del periodo. Mientras más alto, mejor va tu negocio:",
     healthHowSales: "Ventas vs. el periodo anterior — la señal de mayor peso.",
-    healthHowRefunds: "Eventos de devolución por orden — una orden puede tener varias devoluciones parciales; entre menos, mejor.",
+    healthHowRefunds: "Eventos de devolución por venta — una venta puede tener varias devoluciones parciales; entre menos, mejor.",
     healthHowPayments: "Pagos que no son en efectivo — más tarjeta y transferencia suman.",
     healthHowInventory: "Productos con existencias bajas — entre menos, mejor.",
     healthHowWeight: (pct: number) => `${pct}% del puntaje`,
@@ -929,7 +817,7 @@ export const copy = {
     fiscalCloseHint: "Al cerrar, el periodo, el negocio, los importes y las advertencias quedan congelados. Los cambios posteriores aparecen como ajustes.",
     fiscalCloseAction: "Cerrar periodo",
     fiscalCloseConfirmTitle: "¿Cerrar este periodo?",
-    fiscalCloseConfirmBody: "Kova volverá a validar las ventas y guardará un cierre inmutable. Los cambios posteriores quedarán como ajustes trazables.",
+    fiscalCloseConfirmBody: "Kova volverá a validar las ventas y guardará el cierre tal como está; después ya no podrá editarse. Los cambios posteriores quedarán registrados como ajustes.",
     fiscalCloseConfirmAction: "Congelar cierre",
     fiscalCloseSuccess: "Cierre para contador guardado.",
     fiscalCloseError: "No pudimos cerrar el periodo. Actualiza la vista previa y vuelve a intentarlo.",
@@ -938,7 +826,7 @@ export const copy = {
     fiscalHistoryEmptyBody: "Cuando cierres un periodo, aparecerá aquí con sus importes y conteo de ventas.",
     fiscalOrdersCount: (orders: number) => `${orders} venta${orders === 1 ? "" : "s"}`,
     fiscalInternalDraftBadge: "Cierre para contador",
-    fiscalLegacyBadge: "Formato legado",
+    fiscalLegacyBadge: "Formato anterior",
     fiscalAccountantReportShow: "Ver reporte para contador",
     fiscalAccountantReportHide: "Ocultar reporte para contador",
     fiscalAccountantReportTitle: "Resumen del cierre",
@@ -950,7 +838,7 @@ export const copy = {
       `${orders} venta${orders === 1 ? "" : "s"} incluida${orders === 1 ? "" : "s"} · ${excluded} excluida${excluded === 1 ? "" : "s"} por atención individual.`,
     fiscalAccountantReportClosedAt: (value: string) => `Periodo cerrado el ${value}.`,
     fiscalAccountantDownload: "Descargar paquete ZIP",
-    fiscalAccountantLegacyDownload: "Descargar CSV legado",
+    fiscalAccountantLegacyDownload: "Descargar CSV (formato anterior)",
     fiscalAccountantDownloading: "Preparando descarga…",
     fiscalAccountantDownloadSuccess: (filename: string) => `Descarga iniciada: ${filename}`,
     fiscalAccountantDownloadError: "No pudimos descargar el paquete. Revisa tu conexión e inténtalo de nuevo.",
@@ -976,7 +864,7 @@ export const copy = {
     catalogBody: "Empieza con pocos productos reales. Categorías, SKU, inventario y modificadores pueden crecer después.",
     catalogBullets: [
       "Crea tu primer producto antes de configurar detalles avanzados.",
-      "Activa inventario solo donde el stock importa.",
+      "Activa inventario solo donde las existencias importan.",
       "Los productos activos aparecen de inmediato en caja.",
     ],
     catalogCta: "Crear productos",
@@ -995,7 +883,6 @@ export const copy = {
     needAccount: "Crear cuenta",
     haveAccount: "Usar cuenta existente",
     checkEmail: "Cuenta creada. Revisa tu correo para verificarla antes de iniciar sesión.",
-    devVerifyReady: "Cuenta creada. El token local de verificación está listo.",
     verificationToken: "Token de verificación",
     verifyEmail: "Verificar correo",
     verified: "Correo verificado. Ya puedes iniciar sesión.",
@@ -1017,7 +904,7 @@ export const copy = {
     offlineAccessTitle: "No pudimos verificar tu sesión",
     offlineAccessUnavailable: "Este dispositivo no tiene una caja preparada para abrir sin conexión. Conéctate a internet e inicia sesión para continuar.",
     offlineAccessExpired: "El acceso local de esta caja venció. Conéctate a internet para volver a verificar tu cuenta.",
-    offlineAccessNotPrepared: "Aún no hay un catálogo guardado para operar sin conexión. Abre la caja con internet antes de usarla offline.",
+    offlineAccessNotPrepared: "Aún no hay un catálogo guardado para operar sin conexión. Abre la caja con internet antes de usarla sin conexión.",
     offlineAccessBanner: "Modo local seguro: puedes cobrar con el catálogo guardado. Kova no enviará cambios hasta verificar nuevamente la sesión.",
     switchCashier: "Cambiar de cajero",
     offlineLogoutStorageError: "No pudimos borrar de forma segura los datos locales de esta sesión. No compartas el dispositivo todavía; libera almacenamiento y vuelve a intentarlo.",
@@ -1030,8 +917,6 @@ export const copy = {
     forgotPasswordSent: "Si la cuenta existe, te enviamos un correo con instrucciones para restablecer la contraseña.",
     forgotPasswordError: "No pudimos procesar la solicitud. Revisa tu conexión e intenta enviar las instrucciones de nuevo en unos momentos.",
     backToLogin: "Volver a iniciar sesión",
-    devResetReady: "Token de prueba (solo entorno local)",
-    devResetOpen: "Abrir pantalla de restablecimiento",
     resetPasswordTitle: "Crea tu nueva contraseña",
     resetPasswordSubtitle: "Elige una contraseña que no uses en otro servicio. Cerraremos las sesiones abiertas al guardar.",
     resetPasswordNew: "Nueva contraseña",
@@ -1098,7 +983,7 @@ export const copy = {
     retry: "Reintentar",
     completed: "Completada",
     voided: "Cancelada",
-    voidedBanner: "Esta orden está cancelada.",
+    voidedBanner: "Esta venta está cancelada.",
     items: "Productos",
     refunds: "Devoluciones",
     noRefunds: "Sin devoluciones registradas.",
@@ -1215,11 +1100,11 @@ export const copy = {
     },
   },
   voidModal: {
-    title: "Cancelar orden",
-    confirmation: "Entiendo que esto revierte el inventario de la orden.",
+    title: "Cancelar venta",
+    confirmation: "Entiendo que esto revierte el inventario de la venta.",
     irreversible: "Esta acción no se puede deshacer.",
     reason: "Motivo",
-    submit: "Cancelar orden",
+    submit: "Cancelar venta",
     cancel: "Cerrar",
     reasons: {
       operator_error: "Error del operador",
@@ -1356,24 +1241,24 @@ export const copy = {
     loading: "Cargando inventario",
     loadError: "No se pudo cargar el inventario",
     retry: "Reintentar",
-    stockOnHand: "Stock disponible",
+    stockOnHand: "Existencias disponibles",
     lowStock: "Existencias bajas",
     searchStock: "Buscar inventario",
     searchStockPlaceholder: "Buscar por producto o SKU...",
     filterStock: "Filtrar inventario",
     filterAll: "Todos",
     filterLow: "Existencias bajas",
-    filterHealthy: "Stock saludable",
+    filterHealthy: "Existencias suficientes",
     filterNegative: "Existencias negativas",
     sortStock: "Ordenar inventario",
     sortNameAsc: "Nombre A-Z",
-    sortStockAsc: "Menor stock primero",
-    sortStockDesc: "Mayor stock primero",
+    sortStockAsc: "Menos existencias primero",
+    sortStockDesc: "Más existencias primero",
     sortThresholdAsc: "Umbral más bajo",
     noStock: "Tu control de inventario empieza aquí.",
-    noStockBody: "Activa el stock en los productos que se agotan físicamente —pan de vitrina, botellas, leche— y Kova te avisará antes de que falten.",
+    noStockBody: "Activa el control de existencias en los productos que se agotan físicamente —pan de vitrina, botellas, leche— y Kova te avisará antes de que falten.",
     noFilteredStock: "No hay productos con esos filtros.",
-    noFilteredStockBody: "Ajusta la búsqueda, el filtro de stock o el orden para revisar otros productos.",
+    noFilteredStockBody: "Ajusta la búsqueda, el filtro de existencias o el orden para revisar otros productos.",
     activateInventory: "Activar inventario en un producto",
     noLowStock: "Sin productos con existencias bajas.",
     threshold: "Umbral",
@@ -1383,12 +1268,12 @@ export const copy = {
     moreActions: (name: string) => `Más acciones de ${name}`,
     setThreshold: "Definir umbral",
     permissionHidden: "Tu rol puede consultar el inventario, pero no ajustarlo. Pide los ajustes a tu gerente o al dueño.",
-    adjustmentSuccess: "Stock ajustado.",
+    adjustmentSuccess: "Existencias ajustadas.",
     stockTakeSuccess: "Conteo registrado.",
     thresholdSuccess: "Umbral de existencias bajas actualizado.",
     operationError: "No se pudo guardar el cambio de inventario. Inténtalo de nuevo.",
     trackedProducts: (n: number) => `${n} producto${n === 1 ? "" : "s"} con seguimiento`,
-    onHand: "en stock",
+    onHand: "en existencia",
     noSku: "Sin SKU",
     lowBadge: "Bajo",
     outBadge: "Agotado",
@@ -1407,7 +1292,7 @@ export const copy = {
     movementTypeTransferOut: "Traspaso de salida",
     movementTypeUnknown: "Movimiento",
     stockSectionTitle: "Productos con inventario",
-    stockAfter: "Stock después",
+    stockAfter: "Existencias después",
     viewHistory: "Historial",
     hideHistory: "Ocultar",
     attentionTitle: "Productos que necesitan atención",
@@ -1422,13 +1307,13 @@ export const copy = {
     alreadyOut: "Ya agotado",
   },
   inventoryModal: {
-    adjustmentTitle: "Ajustar stock",
-    stockTakeTitle: "Conteo de stock",
+    adjustmentTitle: "Ajustar existencias",
+    stockTakeTitle: "Conteo de existencias",
     thresholdTitle: "Aviso de existencias bajas",
     quantityDelta: "Cambio de cantidad",
     countedQuantity: "Cantidad contada",
     threshold: "Umbral",
-    thresholdHint: "Cuando el stock llegue a este número, Kova te marcará el producto para reabastecer.",
+    thresholdHint: "Cuando las existencias lleguen a este número, Kova te marcará el producto para reabastecer.",
     reason: "Motivo",
     reasonPlaceholder: "ej. conteo inicial, producto dañado",
     reasonCode: "Tipo de salida",
@@ -1446,15 +1331,15 @@ export const copy = {
     cancel: "Cancelar",
     amountRequired: "Ingresa una cantidad.",
     wouldLeaveNegative: (resulting: number) =>
-      `Este ajuste dejaría el stock en ${resulting}. Reduce la cantidad a retirar.`,
+      `Este ajuste dejaría las existencias en ${resulting}. Reduce la cantidad a retirar.`,
     negativeCount: "La cantidad contada no puede ser negativa.",
     negativeThreshold: "El umbral no puede ser negativo.",
     adjustHint: "Escribe cuántas unidades entran (ej. 5) o un número negativo para las que salen (ej. -2).",
     resultingStock: (current: number, resulting: number) => `Hay ${current} → quedarán ${resulting}.`,
-    zeroAdjustment: "Escribe cuántas unidades entran o salen; 0 no cambia el stock.",
+    zeroAdjustment: "Escribe cuántas unidades entran o salen; 0 no cambia las existencias.",
     wholeNumber: "Usa una cantidad entera, sin decimales.",
     overLimit: "La cantidad supera el límite permitido. Revisa que el número esté bien escrito.",
-    overMaxStock: "Con este ajuste el stock superaría el límite permitido. Reduce la cantidad a agregar.",
+    overMaxStock: "Con este ajuste las existencias superarían el límite permitido. Reduce la cantidad a agregar.",
   },
   expenses: {
     title: "Gastos",
@@ -1474,7 +1359,7 @@ export const copy = {
     deniedTitle: "No tienes acceso a gastos",
     deniedBody: "Solo dueños y gerentes pueden consultar o modificar los gastos del negocio.",
     unavailableTitle: "Gastos no está disponible en tu cuenta",
-    unavailableBody: "Esta función depende del acceso a reportes de margen. Puedes seguir consultando las ventas y el desempeño real de tu negocio en Análisis.",
+    unavailableBody: "Esta función aún no está activa para tu negocio. Puedes seguir consultando las ventas y el desempeño real de tu negocio en Análisis.",
     backToReports: "Volver a Análisis",
     createTitle: "Registrar gasto",
     editTitle: "Editar gasto",
@@ -1566,10 +1451,10 @@ export const copy = {
       `${name} tiene ${stock} disponible y se agotaría en ${days} día${days === 1 ? "" : "s"} al ritmo reciente (${unitsPerDay} u/día).`,
     salesDropTitle: "Investiga caída de ventas",
     salesDropDetail: (pct: number) =>
-      `Las ventas bajaron ${pct}% vs. el periodo anterior. Revisa horario fuerte, productos top y si hubo falta de stock o cambios de personal.`,
+      `Las ventas bajaron ${pct}% vs. el periodo anterior. Revisa horario fuerte, productos más vendidos y si faltaron existencias o cambios de personal.`,
     peakHourActionTitle: (hour: string) => `Prepara la operación para ${hour}`,
     peakHourActionDetail: (hour: string, orders: number, amount: string) =>
-      `${hour} concentró ${orders} orden${orders === 1 ? "" : "es"} y ${amount}. Refuerza producto listo, cambio y personal antes de esa hora.`,
+      `${hour} concentró ${orders} venta${orders === 1 ? "" : "s"} y ${amount}. Refuerza producto listo, cambio y personal antes de esa hora.`,
     cashHeavyTitle: "Reduce fricción por efectivo",
     cashHeavyDetail: (pct: number) =>
       `${pct}% de los cobros fueron en efectivo. Prepara cambio antes del pico y revisa si conviene empujar transferencia o tarjeta manual.`,
@@ -1581,7 +1466,7 @@ export const copy = {
     timezone: "Zona horaria",
     noData: "Sin datos",
     completedOrders: "Ventas completadas",
-    topProduct: "Producto top",
+    topProduct: "Más vendido",
     bestDay: "Mejor día",
     bestDaypart: "Mejor bloque",
     whenItHappened: "Cuándo pasó",
@@ -1670,9 +1555,9 @@ export const copy = {
     productColumn: "Producto",
     salesColumn: "Ventas",
     unitsColumn: "Unidades",
-    stockColumn: "Stock",
+    stockColumn: "Existencias",
     suggestedActionColumn: "Acción sugerida",
-    noTrackedStock: "Sin stock ligado",
+    noTrackedStock: "Sin control de existencias",
     stockStatus: (stock: number, threshold: number | null, daysUntilOut: string | null) =>
       `${stock} disponible${threshold === null ? "" : ` / umbral ${threshold}`}${daysUntilOut === null ? "" : ` / ${daysUntilOut} días estimados`}`,
     actionRestock: "Reabastecer",
@@ -1690,11 +1575,11 @@ export const copy = {
     chartShareLabel: "Participación",
     kpiNetSales: (orders: number) =>
       orders > 0
-        ? `Ventas netas calculadas desde ${orders} orden${orders === 1 ? "" : "es"} completada${orders === 1 ? "" : "s"}.`
+        ? `Ventas netas calculadas desde ${orders} venta${orders === 1 ? "" : "s"} completada${orders === 1 ? "" : "s"}.`
         : "Aparece cuando hay órdenes completadas.",
     kpiOrders: (orders: number) =>
-      `${orders} orden${orders === 1 ? "" : "es"} completada${orders === 1 ? "" : "s"} en este periodo.`,
-    kpiAverageTicket: (amount: string) => `Ticket promedio de ${amount} por orden.`,
+      `${orders} venta${orders === 1 ? "" : "s"} completada${orders === 1 ? "" : "s"} en este periodo.`,
+    kpiAverageTicket: (amount: string) => `Ticket promedio de ${amount} por venta.`,
     kpiTopProduct: (name: string, pct: number) =>
       `${name} fue el producto que más generó ventas (${pct}% del total de productos).`,
     kpiTopProductEmpty: "Aparece cuando existan productos vendidos.",
@@ -1715,7 +1600,7 @@ export const copy = {
     executiveEmpty: (start: string, end: string) =>
       `Del ${start} al ${end}, no hay ventas completadas en este periodo. El análisis se llenará cuando existan transacciones reales.`,
     executiveIntro: (start: string, end: string, amount: string, orders: number, avg: string) =>
-      `Del ${start} al ${end}, Kova generó ${amount} en ventas netas a partir de ${orders} orden${orders === 1 ? "" : "es"}. El ticket promedio fue ${avg}.`,
+      `Del ${start} al ${end}, Kova generó ${amount} en ventas netas a partir de ${orders} venta${orders === 1 ? "" : "s"}. El ticket promedio fue ${avg}.`,
     executiveBestDay: (day: string) => `El mejor día fue ${day}.`,
     executiveBestDaypart: (daypart: string, peak: string | null) =>
       peak ? `El mejor momento fue ${daypart.toLowerCase()}, especialmente entre ${peak}.` : `El mejor momento fue ${daypart.toLowerCase()}.`,
@@ -1731,7 +1616,7 @@ export const copy = {
       `${day} fue tu mejor día, concentrando ${pct}% de las ventas del periodo. Considera reforzar inventario y personal antes de ese día.`,
     daypartInsightEmpty: "Todavía no hay ventas por bloque de tiempo.",
     daypartInsightBest: (daypart: string, amount: string, orders: number, pct: number) =>
-      `${daypart} fue tu bloque más fuerte, con ${amount} en ventas y ${orders} orden${orders === 1 ? "" : "es"}. Representó ${pct}% de tus ventas del periodo.`,
+      `${daypart} fue tu bloque más fuerte, con ${amount} en ventas y ${orders} venta${orders === 1 ? "" : "s"}. Representó ${pct}% de tus ventas del periodo.`,
     peakHourEmpty: "Cuando haya ventas, la hora exacta aparecerá aquí como detalle.",
     peakHourStory: (hour: string) => `Dentro del mejor bloque, tu pico fue de ${hour}.`,
     peakHourDetail: (hour: string) => `Hora pico del periodo: ${hour}.`,
@@ -1740,7 +1625,7 @@ export const copy = {
     paymentStoryInsight: (method: string, pct: number) =>
       `${method} representa ${pct}% de los cobros. Usa esta lectura para anticipar conciliación y manejo de efectivo.`,
     employeeStoryInsight: (name: string) =>
-      `${name} concentró la mayor venta del periodo. Compara órdenes y ticket promedio para detectar oportunidades de coaching.`,
+      `${name} concentró la mayor venta del periodo. Compara ventas y ticket promedio para detectar en qué puedes apoyar al equipo.`,
     employeeSingleInsight: (name: string) =>
       `${name} registró ventas en este periodo. Si hay más empleados activos, compara órdenes y ticket promedio para detectar oportunidades de apoyo.`,
     actionType: (type: string) =>
@@ -1758,13 +1643,13 @@ export const copy = {
     voids: "Canceladas",
     periodInsight: "Resumen del periodo",
     salesInsightEmpty: "Aún no hay ventas completadas en este periodo. El análisis se llenará cuando se registren transacciones reales.",
-    salesInsightActive: (orders: number, amount: string) => `${orders} orden${orders === 1 ? "" : "es"} completada${orders === 1 ? "" : "s"} generaron ${amount} en ventas netas en este periodo.`,
+    salesInsightActive: (orders: number, amount: string) => `${orders} venta${orders === 1 ? "" : "s"} completada${orders === 1 ? "" : "s"} generaron ${amount} en ventas netas en este periodo.`,
     narrativeQuestion: "Qué pasó en este periodo",
     narrativeWhy: "Por qué pasó",
     narrativeAction: "Qué hacer ahora",
     narrativeEmpty: "Todavía no hay ventas en este periodo. En cuanto cobres en la caja, aquí verás qué se vendió, cómo te pagaron y qué conviene hacer después.",
     narrativeActive: (orders: number, amount: string) =>
-      `${orders} orden${orders === 1 ? "" : "es"} completada${orders === 1 ? "" : "s"} dejaron ${amount} en ventas netas.`,
+      `${orders} venta${orders === 1 ? "" : "s"} completada${orders === 1 ? "" : "s"} dejaron ${amount} en ventas netas.`,
     narrativeBestHour: (hour: string, pct: number) =>
       `El pico fue ${hour}, con ${pct}% de las ventas netas del periodo.`,
     narrativeTopProduct: (name: string, amount: string) =>
@@ -1775,18 +1660,18 @@ export const copy = {
       `La principal causa de devolución fue ${reason}. Conviene auditarla antes del cierre.`,
     narrativeNoSecondary: "Los datos secundarios todavía no están disponibles; el resumen se mantiene con ventas, pagos y productos reales.",
     actionTitle: "Acciones recomendadas",
-    actionRestockTop: (name: string) => `Asegura stock de ${name} si seguirá empujando ventas.`,
+    actionRestockTop: (name: string) => `Asegura existencias de ${name} si seguirá empujando ventas.`,
     actionAuditRefunds: (reason: string) => `Audita devoluciones por ${reason} y documenta el patrón.`,
     actionCoachEmployee: (name: string) => `Revisa con ${name} si necesita apoyo operativo o entrenamiento.`,
     actionReviewPayments: (method: string) => `Revisa si ${method} está afectando velocidad de caja o conciliación.`,
     actionStartSelling: "Abre caja y registra ventas para que el análisis tenga evidencia.",
     paymentBreakdown: "Cómo te pagaron",
-    topProducts: "Productos top",
+    topProducts: "Más vendidos",
     noPayments: "Sin pagos en este rango.",
     noProducts: "Sin ventas de productos en este rango.",
     permissionHidden: "El análisis es para gerentes y dueños. Si lo necesitas, pide acceso a quien administra el negocio.",
     soldCount: (n: number) => `${n} vendido${n === 1 ? "" : "s"}`,
-    topProductNew: "Nuevo en top",
+    topProductNew: "Nuevo entre los más vendidos",
     topProductDeltaUp: (pct: number) => `▲ ${pct}% vs. periodo anterior`,
     topProductDeltaDown: (pct: number) => `▼ ${pct}% vs. periodo anterior`,
     topProductDeltaFlat: "Sin cambio vs. periodo anterior",
@@ -1821,9 +1706,9 @@ export const copy = {
     employeePerformance: "¿Quién está vendiendo?",
     noEmployeeSales: "Sin ventas por empleado en este rango.",
     employeeStats: (orders: number, refunds: number) =>
-      `${orders} ${orders === 1 ? "orden" : "órdenes"} · ${refunds} ${refunds === 1 ? "devolución" : "devoluciones"}`,
+      `${orders} ${orders === 1 ? "venta" : "ventas"} · ${refunds} ${refunds === 1 ? "devolución" : "devoluciones"}`,
     coachingOpportunity: (name: string) =>
-      `Oportunidad de coaching: revisa con ${name} si necesita apoyo en caja, producto o flujo de cobro.`,
+      `Oportunidad de apoyo: revisa con ${name} si necesita apoyo en caja, producto o flujo de cobro.`,
     refundsByReason: "Motivos de devolución",
     refundQuestion: "¿Por qué se devolvió dinero?",
     noRefundReasons: "Sin devoluciones en este rango.",
@@ -1869,9 +1754,9 @@ export const copy = {
     headlineDecline: (amount: string, pct: number) =>
       `Vendiste ${amount}, ${pct}% menos que el periodo anterior. Revisa las acciones recomendadas.`,
     headlineNeutral: (amount: string, orders: number, days: number) =>
-      `Vendiste ${amount} con ${orders} ${orders === 1 ? "orden" : "órdenes"} en estos ${days} ${days === 1 ? "día" : "días"}.`,
+      `Vendiste ${amount} con ${orders} ${orders === 1 ? "venta" : "ventas"} en estos ${days} ${days === 1 ? "día" : "días"}.`,
     headlineToday: (amount: string, orders: number) =>
-      `Hoy llevas ${amount} con ${orders} ${orders === 1 ? "orden" : "órdenes"}.`,
+      `Hoy llevas ${amount} con ${orders} ${orders === 1 ? "venta" : "ventas"}.`,
     headlineTodayGrowth: (amount: string, pct: number, moment: string | null) =>
       moment
         ? `Hoy vendiste ${amount}, ${pct}% más que ayer — la ${moment.toLowerCase()} hizo la diferencia.`
@@ -1880,7 +1765,7 @@ export const copy = {
       `Hoy vendiste ${amount}, ${pct}% menos que ayer. Revisa las acciones recomendadas.`,
     factBestDay: "Mejor día",
     factPeakHour: "Hora pico",
-    factTopProduct: "Producto top",
+    factTopProduct: "Más vendido",
     factDominantPayment: "Pago dominante",
     factEmpty: "—",
     factDominantPaymentValue: (method: string, pct: number) => `${method} · ${pct}%`,
@@ -1960,11 +1845,11 @@ export const copy = {
       salesDropEvidence: (amount: string, pct: number) =>
         `Vendiste ${amount}, ${pct}% menos que el periodo anterior comparable.`,
       salesDropAction:
-        "Revisa si faltó stock de tus productos top o cambió el horario del equipo.",
+        "Revisa si faltaron existencias de tus más vendidos o cambió el horario del equipo.",
       salesDropImpact: (amount: string) => `${amount} menos que el periodo anterior.`,
       stockoutFinding: (name: string) => `${name} está por agotarse`,
       stockoutEvidence: (units: number, stock: number, days: number | null) =>
-        `Vendiste ${units} ${units === 1 ? "unidad" : "unidades"} y ${stock === 0 ? "ya no queda stock" : `quedan ${stock}`}${days !== null ? ` (≈${Math.max(0, Math.round(days))} ${Math.round(days) === 1 ? "día" : "días"} al ritmo actual)` : ""}.`,
+        `Vendiste ${units} ${units === 1 ? "unidad" : "unidades"} y ${stock === 0 ? "ya no quedan existencias" : `quedan ${stock}`}${days !== null ? ` (≈${Math.max(0, Math.round(days))} ${Math.round(days) === 1 ? "día" : "días"} al ritmo actual)` : ""}.`,
       stockoutAction: "Reabastece hoy o mañana para no perder ventas.",
       stockoutImpact: (amount: string) => `${amount} de venta bruta estimada para 3 días al ritmo reciente; no es una pérdida confirmada.`,
       refundSpikeFinding: "Suben las devoluciones",
@@ -1981,7 +1866,7 @@ export const copy = {
       restockAction: "Programa la compra esta semana.",
       unlinkedFinding: (name: string) => `${name} vende fuerte y no tiene inventario vinculado`,
       unlinkedEvidence: (name: string, share: number) =>
-        `${name} pesa ${share}% de tu venta pero no sabemos su stock.`,
+        `${name} pesa ${share}% de tu venta pero no sabemos sus existencias.`,
       unlinkedAction: "Vincula su inventario o receta para anticipar faltantes.",
       cashHeavyFinding: "El efectivo domina tus cobros",
       cashHeavyEvidence: (pct: number) => `${pct}% de tus cobros fueron en efectivo.`,
@@ -1989,7 +1874,7 @@ export const copy = {
       decliningMultiFinding: "Varios productos van a la baja",
       decliningMultiEvidence: (count: number) =>
         `${count} producto${count === 1 ? " vendió" : "s vendieron"} bastante menos que el periodo anterior.`,
-      decliningMultiAction: "Revisa precio, exhibición o si faltó stock en esos productos.",
+      decliningMultiAction: "Revisa precio, exhibición o si faltaron existencias de esos productos.",
       decliningFinding: (name: string) => `${name} va a la baja`,
       decliningEvidence: (prev: number, cur: number) =>
         `Pasó de ${prev} a ${cur} unidades vendidas.`,
@@ -2009,19 +1894,19 @@ export const copy = {
       newProductFinding: (name: string) => `${name} arrancó bien`,
       newProductEvidence: (units: number) =>
         `Vendió ${units} ${units === 1 ? "unidad" : "unidades"} sin ventas previas.`,
-      newProductAction: "Dale visibilidad y asegúrale stock para que siga creciendo.",
+      newProductAction: "Dale visibilidad y asegúrale existencias para que siga creciendo.",
       newProductMultiFinding: (count: number) =>
         `${count} producto${count === 1 ? " nuevo arrancó" : "s nuevos arrancaron"} bien`,
       newProductMultiEvidence: (names: string[], units: number) =>
         `${names.join(", ")}${names.length >= 3 ? " y más" : ""} suman ${units} unidades sin ventas previas.`,
-      newProductMultiAction: "Dales visibilidad y asegúrales stock para que sigan creciendo.",
+      newProductMultiAction: "Dales visibilidad y asegúrales existencias para que sigan creciendo.",
       overstockFinding: (name: string) => `Tienes sobrestock de ${name}`,
       overstockEvidence: (days: number) =>
         `Al ritmo actual te dura más de ${days} días.`,
       overstockAction: "Frena compras y considera una promoción para moverlo.",
       cleanOpsFinding: "Operación limpia",
       cleanOpsEvidence: (orders: number) =>
-        `${orders} ${orders === 1 ? "orden" : "órdenes"} sin devoluciones ni cancelaciones.`,
+        `${orders} ${orders === 1 ? "venta" : "ventas"} sin devoluciones ni cancelaciones.`,
       cleanOpsAction: "Usa este periodo como referencia para comparar días con problemas.",
     },
 
@@ -2059,7 +1944,7 @@ export const copy = {
     daypartNoSales: "Sin ventas",
     daypartNoComparison: "Sin comparación",
     daypartRecReinforce: (label: string, amount: string, pct: number, orders: number, hour: number) =>
-      `La ${label.toLowerCase()} concentró ${amount}, ${pct}% de tu venta, con ${orders} ${orders === 1 ? "orden" : "órdenes"}. Ten producto, cambio y personal listos antes de las ${String(hour).padStart(2, "0")}:00.`,
+      `La ${label.toLowerCase()} concentró ${amount}, ${pct}% de tu venta, con ${orders} ${orders === 1 ? "venta" : "ventas"}. Ten producto, cambio y personal listos antes de las ${String(hour).padStart(2, "0")}:00.`,
     daypartRecShift: (prev: string, current: string) =>
       `Tu bloque fuerte cambió de ${prev.toLowerCase()} a ${current.toLowerCase()}; ajusta la preparación a ese horario.`,
     daypartRecQuiet: (label: string) =>
@@ -2089,16 +1974,16 @@ export const copy = {
         estable: "Estable",
       })[kind] ?? "Estable",
     statusRiesgoDetail: (stock: number) =>
-      `Reabastece hoy: ${stock === 0 ? "ya no queda stock" : `quedan ${stock}`}.`,
+      `Reabastece hoy: ${stock === 0 ? "ya no quedan existencias" : `quedan ${stock}`}.`,
     statusReabastecerDetail: (days: number | null) =>
       days !== null
-        ? `Programa compra esta semana (≈${Math.max(0, Math.round(days))} ${Math.round(days) === 1 ? "día" : "días"} de stock).`
+        ? `Programa compra esta semana (≈${Math.max(0, Math.round(days))} ${Math.round(days) === 1 ? "día" : "días"} de existencias).`
         : "Programa compra esta semana.",
     statusSobrestockDetail: "Frena compras; considera promoción para moverlo.",
     statusEstrellaDetail: (pct: number) => `Pesa ${pct}% de tu venta: protege su disponibilidad.`,
     statusEnCaidaDetail: (prev: number, cur: number) =>
       `Vendió ${prev} → ${cur} u. Revisa precio o exhibición.`,
-    statusCreciendoDetail: "Va subiendo: dale visibilidad y stock.",
+    statusCreciendoDetail: "Va subiendo: dale visibilidad y existencias.",
     statusBajaRotacionDetail: "Casi no se mueve; evalúa si sigue en el menú.",
     statusSinVincularDetail: "Vincula inventario para ver su riesgo de agotarse.",
     trendNew: "Nuevo",
@@ -2145,7 +2030,7 @@ export const copy = {
     // --- Team (employees) ---
     teamChartSubtitle: "Ventas netas cobradas por cada persona en la caja.",
     teamSingle: (name: string, orders: number, amount: string, avg: string) =>
-      `Solo ${name} cobró en este periodo: ${orders} ${orders === 1 ? "orden" : "órdenes"} por ${amount} (ticket promedio ${avg}). Cuando más personas usen la caja, aquí podrás comparar la contribución del equipo.`,
+      `Solo ${name} cobró en este periodo: ${orders} ${orders === 1 ? "venta" : "ventas"} por ${amount} (ticket promedio ${avg}). Cuando más personas usen la caja, aquí podrás comparar la contribución del equipo.`,
     teamPair: (
       nameA: string,
       amountA: string,
@@ -2156,7 +2041,7 @@ export const copy = {
     ) =>
       `${nameA} cobró ${amountA} (${shareA}%) y ${nameB} cobró ${amountB} (${shareB}%).`,
     teamMemberSubtext: (orders: number, share: number, avg: string, refunds: number) =>
-      `${orders} ${orders === 1 ? "orden" : "órdenes"} · ${share}% del total · ticket ${avg} · ${refunds} ${refunds === 1 ? "devolución" : "devoluciones"}`,
+      `${orders} ${orders === 1 ? "venta" : "ventas"} · ${share}% del total · ticket ${avg} · ${refunds} ${refunds === 1 ? "devolución" : "devoluciones"}`,
     teamCaveat:
       "Las ventas por persona dependen de turnos y horarios. Úsalas como contexto, no como calificación de desempeño.",
   },
@@ -2166,7 +2051,7 @@ export const copy = {
     unitsSold: "Unidades vendidas",
     grossSales: "Ventas brutas",
     noSales: "Sin ventas registradas en los últimos 30 días.",
-    stockOnHand: "Stock disponible",
+    stockOnHand: "Existencias disponibles",
     notTracked: "Sin seguimiento de inventario",
     out: "Agotado",
     threshold: (n: number) => `Umbral: ${n}`,
@@ -2174,10 +2059,10 @@ export const copy = {
     deltaDown: (pct: number) => `▼ ${pct}% vs. los 30 días previos`,
     deltaFlat: "Sin cambio vs. los 30 días previos",
     deltaNoPrev: "Sin datos del periodo previo para comparar.",
-    suggestionRestock: "Asegura stock: la demanda está activa y el inventario está bajo.",
+    suggestionRestock: "Asegura existencias: la demanda está activa y el inventario está bajo.",
     suggestionPromote: "Considera destacarlo: la demanda está subiendo.",
     suggestionWatch: "La demanda está bajando — revisa precio, ubicación o promoción.",
-    suggestionSteady: "Demanda estable. Mantén stock disponible.",
+    suggestionSteady: "Demanda estable. Mantén existencias disponibles.",
     suggestionInactive: "Sin actividad reciente. Confirma si sigue en venta o necesita relanzamiento.",
     storyButton: "Historia",
     close: "Cerrar",
@@ -2231,7 +2116,7 @@ export const copy = {
     title: "Caja",
     logout: "Cerrar sesión",
     outOfStockBlocked: (name: string) =>
-      `${name} no tiene stock. Actualiza inventario para vender.`,
+      `${name} no tiene existencias. Actualiza el inventario para vender.`,
     allCategories: "Todos",
     expandCart: "Mostrar resumen de venta",
     collapseCart: "Ocultar resumen de venta",
@@ -2294,7 +2179,7 @@ export const copy = {
     permissionHidden: "Tu rol no puede cobrar ventas. Pide a tu gerente o al dueño que revise tu acceso.",
     cashTooLow: "El efectivo recibido aún no cubre el total de la venta.",
     cashShortfall: "Faltan",
-    splitTotalMismatch: "Los pagos divididos deben igualar el total de la orden.",
+    splitTotalMismatch: "Los pagos divididos deben igualar el total de la venta.",
     saleError: "No se pudo completar la venta.",
     saleRejected: "La venta sigue guardada en este dispositivo y requiere revisión. Abre Ventas pendientes para corregirla y reintentar su registro.",
     saleComplete: "Venta completada.",
@@ -2310,7 +2195,7 @@ export const copy = {
     cashShiftUnknown: "No pudimos comprobar el turno. Reconecta o vuelve a intentarlo antes de cobrar en efectivo.",
     cashShiftLoading: "Comprobando el turno de caja antes de habilitar efectivo…",
     openShift: "Abrir turno",
-    openOrder: "Abrir orden",
+    openOrder: "Abrir venta",
     newSale: "Nueva venta",
     printReceipt: "Imprimir recibo",
     total: "Total",
@@ -2407,6 +2292,22 @@ export const copy = {
     sortPriceDesc: "Mayor precio",
     sortPriceAsc: "Menor precio",
     sortInventoryFirst: "Con inventario primero",
+    costColumn: "Costo",
+    viewLabel: "Vista de productos",
+    viewList: "Lista",
+    viewGallery: "Galería",
+    photoMeterLabel: "Productos activos con foto",
+    photoMeter: (withPhoto: number, total: number) => `Con foto ${withPhoto} de ${total}`,
+    photoMeterHint: "Las fotos se ven en Caja, en tu menú en línea y en los pedidos.",
+    filterNoPhoto: (n: number) => `Sin foto (${n})`,
+    noPhotoBadge: "Sin foto",
+    noPhotoEmptyTitle: "Todos tus productos tienen foto",
+    noPhotoEmptyBody: "Quita el filtro «Sin foto» para ver el catálogo completo.",
+    editAction: "Editar",
+    moreActions: (name: string) => `Más acciones de ${name}`,
+    actionStory: "Ver historia",
+    actionRecipe: "Receta",
+    actionBatchRecipe: "Receta de producción",
     setupIntro: "Arma el menú que tu caja va a usar. Empieza con bebidas y productos reales; las categorías ayudan al cajero durante la hora pico.",
     activeProducts: (n: number) => `${n} producto${n === 1 ? "" : "s"} activo${n === 1 ? "" : "s"}`,
     activeCategories: (n: number) => `${n} categoría${n === 1 ? "" : "s"} activa${n === 1 ? "" : "s"}`,
@@ -2558,6 +2459,7 @@ export const copy = {
     assistant: "Asistente",
     purchasing: "Compras y proveedores",
     integrations: "Solicitudes de factura",
+    fiscalData: "Datos fiscales",
     operationsQueue: "Pendientes",
     serviceCases: "Casos de atención",
     appointments: "Agenda",
@@ -2660,17 +2562,30 @@ export const copy = {
     statusPastDue: "Vencido",
     statusCanceled: "Cancelado",
     statusUnpaid: "Sin pagar",
+    statusIncompleteExpired: "Pago inicial no completado",
+    statusPaused: "En pausa",
+    // Fallback for any Stripe status Kova does not label yet: never show the raw value.
+    statusUnknown: "En revisión",
+    paymentFailedTitle: "No pudimos cobrar tu suscripción",
+    paymentFailedCountdown: (remaining: string) =>
+      `Te quedan ${remaining} para actualizar tu método de pago. Mientras tanto, tu negocio sigue operando normalmente.`,
+    paymentFailedExpired: "El periodo de gracia terminó. Actualiza tu método de pago para recuperar el acceso.",
+    paymentFailedDeadline: "Fecha límite",
+    paymentFailedNoPortal: "Escríbenos y te ayudamos a actualizar tu método de pago en la suscripción que ya tienes.",
+    updatePaymentMethod: "Actualizar método de pago",
+    openingPaymentMethod: "Abriendo Stripe…",
+    paymentFailedHelp: "¿Necesitas ayuda? Escríbenos",
     noSubscription: "Sin suscripción",
     subtitle: "Administra la suscripción mensual que mantiene activo tu negocio.",
     valueTitle: "Lo que conservas al activar",
     valueItems: [
       "Caja para vender en efectivo, transferencia y tarjeta manual",
-      "Modo offline con sincronización automática",
+      "Cobra sin conexión con sincronización automática",
       "Inventario, turnos, recibos, devoluciones y análisis",
       "Acceso de empleados y soporte",
     ],
-    noSubscriptionBanner: `Tu prueba dura ${BILLING_TRIAL_LABEL}. Activa el ${STANDARD_PLAN.name} para conservar caja, inventario, análisis y ventas offline.`,
-    expiredTrialBanner: `La prueba ya terminó. Activa el ${STANDARD_PLAN.name} para recuperar caja, inventario, análisis y ventas offline.`,
+    noSubscriptionBanner: `Tu prueba dura ${BILLING_TRIAL_LABEL}. Activa el ${STANDARD_PLAN.name} para conservar caja, inventario, análisis y ventas sin conexión.`,
+    expiredTrialBanner: `La prueba ya terminó. Activa el ${STANDARD_PLAN.name} para recuperar caja, inventario, análisis y ventas sin conexión.`,
     currentAccess: "Acceso actual",
     trialAccess: "Acceso de prueba",
     trialEnds: "La prueba termina",

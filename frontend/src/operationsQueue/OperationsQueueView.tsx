@@ -406,8 +406,9 @@ function QueueSection({
                 <Link
                   className="inline-flex min-h-11 items-center break-words text-sm font-medium underline underline-offset-4"
                   to={`${config.path}?${config.parameter}=${item.source_id}`}
+                  aria-label={`Abrir registro: ${item.title}`}
                 >
-                  Abrir registro: {item.title}
+                  Abrir
                 </Link>
               )}
               <p className="flex min-w-0 items-center gap-2 text-sm">

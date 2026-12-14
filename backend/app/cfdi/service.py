@@ -82,6 +82,48 @@ def _provider(connection):
     )
 
 
+_PROVIDER_FAILURE_RETRY = (
+    "El proveedor de facturación no respondió a tiempo. Espera unos minutos e intenta de nuevo."
+)
+_PROVIDER_FAILURE_MESSAGES = {
+    "provider_authentication_failed": (
+        "El proveedor no aceptó la llave. Revisa que esté completa y vigente, y vuelve a guardarla."
+    ),
+    "provider_invalid_credentials": (
+        "El proveedor no aceptó la llave. Revisa que esté completa y vigente, y vuelve a guardarla."
+    ),
+    "provider_subscription_required": (
+        "Tu cuenta del proveedor de facturación necesita un plan activo. Revísala en su panel."
+    ),
+    "provider_access_denied": (
+        "La llave no tiene permiso sobre esta organización. Usa una llave con acceso completo."
+    ),
+    "provider_not_found": (
+        "El proveedor no encontró la organización o el documento. Revisa la conexión fiscal."
+    ),
+    "provider_environment_mismatch": (
+        "La llave no corresponde al ambiente elegido (pruebas o producción). Revisa la llave."
+    ),
+    "provider_invalid_environment": (
+        "La llave no corresponde al ambiente elegido (pruebas o producción). Revisa la llave."
+    ),
+    "provider_timeout": _PROVIDER_FAILURE_RETRY,
+    "provider_transport_error": _PROVIDER_FAILURE_RETRY,
+    "provider_unavailable": _PROVIDER_FAILURE_RETRY,
+    "provider_rate_limited": _PROVIDER_FAILURE_RETRY,
+}
+_PROVIDER_FAILURE_DEFAULT = (
+    "El proveedor de facturación respondió con un error. Intenta de nuevo y, si continúa, "
+    "escribe a soporte."
+)
+
+
+def provider_failure_message(action: str, code: str | None) -> str:
+    """Spanish guidance for a provider failure; the internal code stays in logs/audit."""
+    reason = _PROVIDER_FAILURE_MESSAGES.get(code or "", _PROVIDER_FAILURE_DEFAULT)
+    return f"{action}. {reason}"
+
+
 def _organization_values(organization):
     identifier = organization.get("id")
     if not isinstance(identifier, str) or not identifier or len(identifier) > 100:
@@ -152,7 +194,9 @@ def connect(db: Session, tenant_id: UUID, user_id: UUID, body: ConnectionInput):
         organization = provider.organization()
         values = _organization_values(organization)
     except ProviderError as exc:
-        raise bad_request(f"No se pudo verificar la conexión: {exc.code}") from None
+        raise bad_request(
+            provider_failure_message("No pudimos verificar la conexión", exc.code)
+        ) from None
     finally:
         provider.close()
     organization_id, rfc, ready, expiry = values
@@ -210,7 +254,9 @@ def refresh_connection(db, tenant_id, environment):
         organization = provider.organization()
         values = _organization_values(organization)
     except ProviderError as exc:
-        raise bad_request(f"No se pudo verificar la conexión: {exc.code}") from None
+        raise bad_request(
+            provider_failure_message("No pudimos verificar la conexión", exc.code)
+        ) from None
     finally:
         provider.close()
     if values[0] != row.organization_id:
@@ -410,7 +456,9 @@ def create_document(db, tenant_id, user_id, body, key):
             try:
                 organization = provider.organization()
             except ProviderError as exc:
-                raise bad_request(f"No se pudo verificar el emisor: {exc.code}") from None
+                raise bad_request(
+                    provider_failure_message("No pudimos verificar los datos del emisor", exc.code)
+                ) from None
 
         # Serialize the reservation only after preflight. Another request may
         # have journaled this key/order or rotated credentials during the GET.
@@ -847,6 +895,8 @@ def pdf(db, tenant_id, document_id):
             raise bad_request("El proveedor no devolvió un PDF válido")
         return row, content
     except ProviderError as exc:
-        raise bad_request(f"No se pudo descargar el PDF: {exc.code}") from None
+        raise bad_request(
+            provider_failure_message("No pudimos descargar el PDF", exc.code)
+        ) from None
     finally:
         provider.close()

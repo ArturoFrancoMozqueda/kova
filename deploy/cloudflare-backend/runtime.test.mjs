@@ -269,7 +269,9 @@ describe("existing API inside Python Durable Objects", () => {
       body: JSON.stringify({ email: "missing-worker@example.com", password: "synthetic-wrong-password" }),
     });
     expect(response.status).toBe(401);
-    expect(await response.json()).toEqual({ detail: "Invalid credentials" });
+    expect(await response.json()).toEqual({
+      detail: "El correo o la contraseña no coinciden. Revisa tus datos e intenta de nuevo.",
+    });
   });
 
   it("shares rate counters between stubs while isolating different buckets", async () => {

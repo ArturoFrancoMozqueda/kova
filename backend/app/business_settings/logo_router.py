@@ -52,11 +52,11 @@ async def _parse_logo_upload(request: Request) -> ParsedMultipartFile:
     media_type, params = _parse_content_type_header(request.headers.get("content-type", ""))
     boundary = params.get("boundary")
     if media_type != "multipart/form-data" or not boundary:
-        raise bad_request("Logo upload must be multipart/form-data.")
+        raise bad_request("No pudimos leer el logotipo. Selecciónalo de nuevo e intenta otra vez.")
 
     body = await request.body()
     if len(body) > MAX_LOGO_BYTES + 16_384:
-        raise bad_request("Logo must be 512 KB or smaller.")
+        raise bad_request("El logotipo pesa más de 512 KB. Usa una imagen más ligera.")
 
     delimiter = b"--" + boundary.encode()
     for raw_part in body.split(delimiter):
@@ -79,7 +79,7 @@ async def _parse_logo_upload(request: Request) -> ParsedMultipartFile:
         content_type = headers.get("content-type", "").lower()
         return ParsedMultipartFile(content_type=content_type, data=data.rstrip(b"\r\n"))
 
-    raise bad_request("Logo file is required.")
+    raise bad_request("Selecciona una imagen para tu logotipo.")
 
 
 def _logo_url(tenant_id: UUID, updated_at: datetime) -> str:
@@ -148,9 +148,9 @@ async def upload_receipt_logo(
     user, membership, _ = ctx
     parsed = await _parse_logo_upload(request)
     if parsed.content_type not in ALLOWED_CONTENT_TYPES:
-        raise bad_request("Logo must be PNG, JPEG, or WebP.")
+        raise bad_request("El logotipo debe ser PNG, JPEG o WebP.")
     if len(parsed.data) > MAX_LOGO_BYTES:
-        raise bad_request("Logo must be 512 KB or smaller.")
+        raise bad_request("El logotipo pesa más de 512 KB. Usa una imagen más ligera.")
     verify_image_signature(parsed.content_type, parsed.data)
 
     # Sync SQLAlchemy I/O never runs on the event loop; only the body read is async.
@@ -209,11 +209,11 @@ def get_receipt_logo(
 ):
     tenant = get_tenant_by_id(db, tenant_id)
     if tenant is None:
-        raise not_found("Tenant logo not found")
+        raise not_found("Tu negocio todavía no tiene logotipo.")
 
     logo = db.query(TenantLogoFile).filter(TenantLogoFile.tenant_id == tenant_id).one_or_none()
     if logo is None:
-        raise not_found("Tenant logo not found")
+        raise not_found("Tu negocio todavía no tiene logotipo.")
 
     return Response(
         content=logo.bytes_data,

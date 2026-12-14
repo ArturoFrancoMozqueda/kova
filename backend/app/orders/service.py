@@ -19,6 +19,7 @@ from app.inventory import lots
 from app.inventory import repository as inventory_repo
 from app.inventory.lot_schemas import LotAllocation
 from app.inventory.service import _validate_movement_range
+from app.loyalty import service as loyalty_service
 from app.modifiers import service as modifier_service
 from app.modifiers.models import OrderItemModifier
 from app.orders import repository as repo
@@ -255,17 +256,23 @@ def _validate_payments(
     """Validate split payment entries and return (amount, tendered, change_due) per entry."""
     payment_sum = calculator.money(sum(p.amount for p in payments) + already_paid)
     if payment_sum != total:
-        raise bad_request(f"Payment total {payment_sum} does not equal order total {total}")
+        raise bad_request(
+            f"Los pagos suman ${payment_sum} y el total de la venta es ${total}. "
+            "Ajusta los montos para que coincidan."
+        )
 
     result = []
     for p in payments:
         amount = calculator.money(p.amount)
         if p.method == "cash":
             if p.amount_tendered is None:
-                raise bad_request("Cash payment requires amount_tendered")
+                raise bad_request("Indica cuánto efectivo recibiste para cobrar en efectivo.")
             tendered = calculator.money(p.amount_tendered)
             if tendered < amount:
-                raise bad_request("Cash tendered must be >= cash payment amount")
+                raise bad_request(
+                    "El efectivo recibido no alcanza para el pago en efectivo. Revisa el monto "
+                    "recibido."
+                )
             result.append((amount, tendered, calculator.money(tendered - amount)))
         else:
             result.append((amount, None, Decimal("0.00")))
@@ -319,7 +326,7 @@ def persist_completed_order(
             else shifts_repo.get_open_shift(db, tenant_id=tenant_id)
         )
         if has_cash_payment and not open_shift:
-            raise bad_request("Open a shift before accepting cash payments")
+            raise bad_request("Para cobrar en efectivo, abre un turno de caja primero.")
         shift_id = open_shift.id if open_shift else None
 
     order = repo.create_order(
@@ -402,6 +409,8 @@ def persist_completed_order(
             deposit_applied=True,
         )
     fiscal_repo.capture_baseline_snapshot(db, tenant_id=tenant_id, order=order)
+    # Points are credited with the sale; a busy ledger leaves them for loyalty processing.
+    loyalty_service.settle_sale(db, tenant_id, order)
     return order
 
 
@@ -549,7 +558,7 @@ def create_order(
         db, tenant_id=tenant_id, product_ids=product_ids
     )
     if len(locked_products) != len(product_ids):
-        raise not_found("Product not found")
+        raise not_found("No encontramos este producto. Actualiza el catálogo e intenta de nuevo.")
     not_sellable = [p for p in locked_products.values() if not p.is_sellable]
     if not_sellable:
         # An offline sale already happened at the counter: keep it and flag it
@@ -581,7 +590,10 @@ def create_order(
     ):
         product = locked_products[item.product_id]
         if item.unit_price_amount is not None and client_uuid is None:
-            raise bad_request("Price snapshots are only accepted for offline sales")
+            raise bad_request(
+                "No pudimos usar los precios guardados en el dispositivo. Actualiza la página e "
+                "intenta de nuevo."
+            )
         catalog_price = calculator.money(product.price_amount + price_delta)
         effective_price = (
             calculator.money(item.unit_price_amount)
@@ -689,7 +701,7 @@ def create_order(
             # Product decision: cash must land in an open drawer so the
             # shift's expected cash always reconciles. Mirrors the cash
             # refund rule below.
-            raise bad_request("Open a shift before accepting cash payments")
+            raise bad_request("Para cobrar en efectivo, abre un turno de caja primero.")
         shift_id = open_shift.id if open_shift else None
 
     order = repo.create_order(
@@ -799,6 +811,8 @@ def create_order(
     db.flush()
 
     fiscal_repo.capture_baseline_snapshot(db, tenant_id=tenant_id, order=order)
+    # Points are credited with the sale; a busy ledger leaves them for loyalty processing.
+    loyalty_service.settle_sale(db, tenant_id, order)
 
     # A sale created in this transaction cannot have a reward redemption yet;
     # the reward checkout attaches it afterwards.
@@ -856,7 +870,7 @@ def create_order(
 def get_order(db: Session, *, tenant_id: UUID, order_id: UUID) -> dict[str, Any]:
     order = repo.get_order(db, tenant_id=tenant_id, order_id=order_id)
     if not order:
-        raise not_found("Order not found")
+        raise not_found("No encontramos esta venta. Actualiza la lista de ventas.")
     return _order_body(db, tenant_id=tenant_id, order=order)
 
 
@@ -866,7 +880,7 @@ def get_receipt(db: Session, *, tenant_id: UUID, order_id: UUID) -> dict[str, An
 
     order = repo.get_order(db, tenant_id=tenant_id, order_id=order_id)
     if not order:
-        raise not_found("Order not found")
+        raise not_found("No encontramos esta venta. Actualiza la lista de ventas.")
 
     items = repo.list_order_items(db, tenant_id=tenant_id, order_id=order_id)
     payments = repo.list_payments(db, tenant_id=tenant_id, order_id=order_id)
@@ -975,17 +989,17 @@ def create_refund(
 
     order = repo.get_order_for_update(db, tenant_id=tenant_id, order_id=order_id)
     if not order:
-        raise not_found("Order not found")
+        raise not_found("No encontramos esta venta. Actualiza la lista de ventas.")
 
     if fiscal_repo.live_cfdi_reservation(db, tenant_id=tenant_id, order_id=order_id):
         raise conflict("Cancela o resuelve el CFDI vigente antes de devolver esta venta.")
 
     if order.status == "voided":
-        raise bad_request("Cannot refund a voided order")
+        raise bad_request("No puedes devolver una venta anulada.")
 
     existing_void = repo.get_void(db, tenant_id=tenant_id, order_id=order_id)
     if existing_void:
-        raise bad_request("Cannot refund a voided order")
+        raise bad_request("No puedes devolver una venta anulada.")
 
     all_items = repo.list_order_items(db, tenant_id=tenant_id, order_id=order_id)
     reversal_products = {
@@ -1030,7 +1044,10 @@ def create_refund(
     for order_item_id, requested_quantity in requested_by_item.items():
         order_item = items_by_id.get(order_item_id)
         if not order_item:
-            raise bad_request(f"Order item {order_item_id} not found")
+            raise bad_request(
+                "No encontramos uno de los productos de esta venta. Actualiza la venta e intenta "
+                "de nuevo."
+            )
 
         refunded_qty = refunded_by_item.get(order_item_id, 0)
         if refunded_qty + requested_quantity > order_item.quantity:
@@ -1091,7 +1108,7 @@ def create_refund(
     if cash_amount > 0:
         cash_refund_shift = shifts_repo.get_open_shift_for_update(db, tenant_id=tenant_id)
         if not cash_refund_shift:
-            raise bad_request("Open a shift before refunding cash from the drawer")
+            raise bad_request("Para devolver efectivo de la caja, abre un turno primero.")
 
     refund = repo.create_refund(
         db,
@@ -1214,6 +1231,7 @@ def create_refund(
         )
 
     return_reward(db, tenant_id, user_id, order_id)
+    loyalty_service.settle_sale(db, tenant_id, order)
     audit_service.log(
         db,
         action="orders.refund",
@@ -1255,7 +1273,7 @@ def reconcile_refund(
         db, tenant_id=tenant_id, idempotency_key=idempotency_key, payload=payload
     )
     if not repo.get_order_for_update(db, tenant_id=tenant_id, order_id=order_id):
-        raise not_found("Order not found")
+        raise not_found("No encontramos esta venta. Actualiza la lista de ventas.")
     if stored:
         status, response = stored
         if status == 409 and response.get("refund_intent_cancelled") is True:
@@ -1308,7 +1326,7 @@ def list_refunds(db: Session, *, tenant_id: UUID, order_id: UUID) -> list[dict[s
 def get_refund(db: Session, *, tenant_id: UUID, refund_id: UUID) -> dict[str, Any]:
     refund = repo.get_refund(db, tenant_id=tenant_id, refund_id=refund_id)
     if not refund:
-        raise not_found("Refund not found")
+        raise not_found("No encontramos esta devolución. Actualiza la venta.")
 
     items = repo.list_refund_items(db, refund_id=refund.id)
     return {
@@ -1358,21 +1376,24 @@ def create_void(
 
     order = repo.get_order_for_update(db, tenant_id=tenant_id, order_id=order_id)
     if not order:
-        raise not_found("Order not found")
+        raise not_found("No encontramos esta venta. Actualiza la lista de ventas.")
 
     if fiscal_repo.live_cfdi_reservation(db, tenant_id=tenant_id, order_id=order_id):
         raise conflict("Cancela o resuelve el CFDI vigente antes de anular esta venta.")
 
     if order.status == "voided":
-        raise bad_request("Order is already voided")
+        raise bad_request("Esta venta ya está anulada.")
 
     existing_refunds = repo.list_refunds(db, tenant_id=tenant_id, order_id=order_id)
     if existing_refunds:
-        raise bad_request("Cannot void an order with existing refunds")
+        raise bad_request(
+            "No puedes anular una venta que ya tiene devoluciones. Devuelve los productos "
+            "restantes."
+        )
 
     existing_void = repo.get_void(db, tenant_id=tenant_id, order_id=order_id)
     if existing_void:
-        raise bad_request("Order is already voided")
+        raise bad_request("Esta venta ya está anulada.")
 
     items = repo.list_order_items(db, tenant_id=tenant_id, order_id=order_id)
     reversal_products = {
@@ -1465,6 +1486,7 @@ def create_void(
     }
 
     return_reward(db, tenant_id, user_id, order_id, void=True)
+    loyalty_service.settle_sale(db, tenant_id, order)
     audit_service.log(
         db,
         action="orders.void",

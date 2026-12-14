@@ -240,8 +240,8 @@ export function KpiCard({ label, value, icon, note, emphasis = false, className 
         <p className={cn("text-xs font-medium", emphasis ? "text-white/80" : "text-kova-muted")}>{label}</p>
         {icon && <span aria-hidden="true" className="[&_svg]:h-4 [&_svg]:w-4">{icon}</span>}
       </div>
-      <p className="mt-2 break-words text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</p>
-      {note && <div className={cn("mt-1 text-[11px]", emphasis ? "text-white/80" : "text-kova-muted")}>{note}</div>}
+      <p className="mt-2 break-words font-display text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{value}</p>
+      {note && <div className={cn("mt-1 text-xs", emphasis ? "text-white/80" : "text-kova-muted")}>{note}</div>}
     </div>
   );
 }

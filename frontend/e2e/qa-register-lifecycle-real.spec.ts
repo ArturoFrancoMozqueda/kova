@@ -38,9 +38,9 @@ async function collectThroughUi(page: Page): Promise<Order> {
   expect(result.results).toHaveLength(1);
   expect(result.results[0].status).toBe("synced");
   const order = result.results[0].order;
-  await expect(page.getByRole("link", { name: "Abrir orden", exact: true }))
+  await expect(page.getByRole("link", { name: "Abrir venta", exact: true }))
     .toHaveAttribute("href", `/orders/${order.id}`);
-  await page.getByRole("link", { name: "Abrir orden", exact: true }).click();
+  await page.getByRole("link", { name: "Abrir venta", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/orders/${order.id}$`));
   await expect(page.getByRole("heading", { name: /detalle de la venta/i })).toBeVisible();
   return order;
@@ -217,11 +217,11 @@ test.describe("QA: ciclo financiero de Caja con API, PostgreSQL y RLS reales", (
         await assertStock(6);
         await assertCash("205.00");
         await page.getByRole("button", { name: "Cancelar", exact: true }).click();
-        const dialog = page.getByRole("dialog", { name: "Cancelar orden", exact: true });
+        const dialog = page.getByRole("dialog", { name: "Cancelar venta", exact: true });
         await dialog.getByLabel("Motivo", { exact: true }).selectOption("operator_error");
-        await dialog.getByRole("checkbox", { name: "Entiendo que esto revierte el inventario de la orden.", exact: true }).check();
+        await dialog.getByRole("checkbox", { name: "Entiendo que esto revierte el inventario de la venta.", exact: true }).check();
         const voided = nextPost(page, `/orders/${order.id}/void`);
-        await dialog.getByRole("button", { name: "Cancelar orden", exact: true }).click();
+        await dialog.getByRole("button", { name: "Cancelar venta", exact: true }).click();
         expect((await voided).status()).toBe(201);
         await expect(dialog).toBeHidden();
         expect(await read<Order>(page, `/orders/${order.id}`)).toMatchObject({ status: "voided", total_amount: "50.00" });

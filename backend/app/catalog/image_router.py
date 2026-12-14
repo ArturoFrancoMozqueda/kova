@@ -464,11 +464,11 @@ async def _parse_image_upload(request: Request) -> ParsedMultipartFile:
     media_type, params = _parse_content_type_header(request.headers.get("content-type", ""))
     boundary = params.get("boundary")
     if media_type != "multipart/form-data" or not boundary:
-        raise bad_request("Image upload must be multipart/form-data.")
+        raise bad_request("No pudimos leer la imagen. Selecciónala de nuevo e intenta otra vez.")
 
     body = await request.body()
     if len(body) > MAX_IMAGE_BYTES + 16_384:
-        raise bad_request("Image must be 1 MB or smaller.")
+        raise bad_request("La imagen pesa más de 1 MB. Usa una imagen más ligera.")
 
     delimiter = b"--" + boundary.encode()
     for raw_part in body.split(delimiter):
@@ -491,7 +491,7 @@ async def _parse_image_upload(request: Request) -> ParsedMultipartFile:
         content_type = headers.get("content-type", "").lower()
         return ParsedMultipartFile(content_type=content_type, data=data.rstrip(b"\r\n"))
 
-    raise bad_request("Image file is required.")
+    raise bad_request("Selecciona una imagen para subir.")
 
 
 def _image_url(product_id: UUID, updated_at: datetime) -> str:
@@ -508,7 +508,7 @@ def _load_product(db: Session, *, tenant_id: UUID, product_id: UUID) -> Product:
         .one_or_none()
     )
     if product is None:
-        raise not_found("Product not found")
+        raise not_found("No encontramos este producto. Actualiza el catálogo e intenta de nuevo.")
     return product
 
 
@@ -591,9 +591,9 @@ async def upload_product_image(
 
     parsed = await _parse_image_upload(request)
     if parsed.content_type not in ALLOWED_CONTENT_TYPES:
-        raise bad_request("Image must be PNG, JPEG, or WebP.")
+        raise bad_request("La imagen debe ser PNG, JPEG o WebP.")
     if len(parsed.data) > MAX_IMAGE_BYTES:
-        raise bad_request("Image must be 1 MB or smaller.")
+        raise bad_request("La imagen pesa más de 1 MB. Usa una imagen más ligera.")
     verify_image_signature(parsed.content_type, parsed.data)
 
     tenant_id, user_id = membership.tenant_id, user.id
@@ -712,7 +712,7 @@ def _load_product_image(product_id: UUID, db: Session, w: int | None,
             )).one_or_none()
         db_ms += (perf_counter() - started) * 1000
         if fingerprint_row is None:
-            raise not_found("Product image not found")
+            raise not_found("Este producto todavía no tiene imagen.")
         fingerprint, content_type, persisted, image_id, tenant_id = fingerprint_row
         started = perf_counter()
         key = (bytes(fingerprint), content_type, w)
@@ -740,7 +740,7 @@ def _load_product_image(product_id: UUID, db: Session, w: int | None,
         image_row = db.execute(blob_query).one_or_none()
     db_ms += (perf_counter() - started) * 1000
     if image_row is None:
-        raise not_found("Product image not found")
+        raise not_found("Este producto todavía no tiene imagen.")
 
     if persistent:
         body, media_type, image_id, tenant_id = image_row

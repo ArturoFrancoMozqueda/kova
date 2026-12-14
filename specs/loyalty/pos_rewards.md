@@ -37,7 +37,9 @@ impuestos. No cambia cantidades ni precios de producto y la venta sólo acumula 
 realmente registrado, posterior a descuento.
 
 Venta, inventario, pagos, snapshot fiscal, débito de puntos, vínculo de recompensa y claves de
-idempotencia se confirman en una sola transacción. Un error revierte todo. Reintentar la misma
+idempotencia se confirman en una sola transacción. La acumulación sobre lo pagado sigue la
+[regla general de puntos](internal_points.md), incluido su mecanismo de recuperación.
+Un error en el cobro o canje revierte la operación. Reintentar la misma
 clave y contenido devuelve la misma venta; otra clave con saldo obsoleto falla sin otra venta.
 La comprobación de replay conserva el resultado aun cuando después cambie el saldo o política.
 
@@ -50,8 +52,8 @@ POS. El retorno agrega `kind:reward_return` positivo sin editar el historial.
 Una devolución parcial usa los importes netos históricos prorrateados existentes y conserva el
 coste completo de puntos de la recompensa. Cuando se devuelven todas las unidades de la venta,
 o se anula, se restituyen los puntos consumidos una sola vez, dentro de la misma transacción.
-La reversión de puntos ganados por la compra conserva su procesamiento existente; mientras esté
-pendiente se bloquea otro canje. No se entrega dinero por el importe descontado.
+El ajuste de puntos ganados se concilia con la devolución o anulación según la regla general.
+Mientras haya un ajuste pendiente se bloquea otro canje. No se entrega dinero por el importe descontado.
 
 Este checkout es exclusivamente online y no usa `/sync/offline-sales`, ni agrega campos a
 `OrderCreate`, `client_uuid` o contratos antiguos de la cola. Una respuesta incierta se reconsulta

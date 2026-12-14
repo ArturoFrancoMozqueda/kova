@@ -77,7 +77,7 @@ describe("buildActionPlan", () => {
         priority: "baja",
         tone: "good_signal",
         finding: "Operación limpia",
-        evidence: "100 órdenes sin devoluciones ni cancelaciones.",
+        evidence: "100 ventas sin devoluciones ni cancelaciones.",
         action: "Usa este periodo como referencia.",
       },
     ];

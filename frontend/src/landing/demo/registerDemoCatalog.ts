@@ -1,4 +1,4 @@
-// Catálogo de la demo local de Caja de Sweet Home. El recorrido del producto y
+// Catálogo de la demo local de Caja del negocio ficticio. El recorrido del producto y
 // las mini-interfaces de la landing toman de aquí los mismos productos y la
 // misma venta de $186 (Cold brew + Capuchino mediano + Yogurt con granola).
 export type ShowcaseCategory = "hot" | "cold" | "bakery" | "food";

@@ -188,7 +188,7 @@ test("cashier completes a cash sale from the register", async ({ page }) => {
   await page.getByRole("button", { name: /^cobrar$/i }).click();
 
   await expect(page.getByRole("status")).toHaveText(/venta completada\.?/i);
-  await expect(page.getByRole("link", { name: /abrir orden/i })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: /abrir venta/i })).toHaveAttribute(
     "href",
     "/orders/10000000-0000-4000-8000-000000000001",
   );
@@ -241,7 +241,7 @@ test("cashier completes a split cash and bank transfer sale", async ({ page }) =
   await page.getByRole("button", { name: /^cobrar$/i }).click();
 
   await expect(page.getByRole("status")).toHaveText(/venta completada\.?/i);
-  await expect(page.getByRole("link", { name: /abrir orden/i })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: /abrir venta/i })).toHaveAttribute(
     "href",
     "/orders/10000000-0000-4000-8000-000000000002",
   );
@@ -374,5 +374,5 @@ test("out-of-stock product cannot be added to the cart", async ({ page }) => {
   });
   await expect(card).toHaveAttribute("aria-disabled", "true");
   await card.click({ force: true });
-  await expect(page.getByRole("status")).toContainText(/no tiene stock/i);
+  await expect(page.getByRole("status")).toContainText(/no tiene existencias/i);
 });

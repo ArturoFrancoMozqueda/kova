@@ -66,7 +66,7 @@ describe("Activación fiscal administrada", () => {
     expect(startManagedCfdiSetup).toHaveBeenCalledWith(issuer);
     expect(options.onChange).toHaveBeenCalledOnce();
     expect(options.onBusy.mock.calls).toEqual([[true], [false]]);
-    expect(screen.getByText("4. Emisión Live · Pendiente")).toBeInTheDocument();
+    expect(screen.getByText("4. Facturación real · Pendiente")).toBeInTheDocument();
   });
   it("requires a saved issuer and server configuration before activation", async () => {
     vi.mocked(getManagedCfdiSetup).mockResolvedValue({ ...initial, available: false });
@@ -137,7 +137,7 @@ describe("Activación fiscal administrada", () => {
     fireEvent.submit(screen.getByRole("button", { name: "Enviar CSD" }).closest("form")!);
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.getByLabelText("Contraseña del CSD")).toHaveValue("");
-    expect(screen.getByText("4. Emisión Live · Pendiente")).toBeInTheDocument();
+    expect(screen.getByText("4. Facturación real · Pendiente")).toBeInTheDocument();
   });
   it("rejects oversized files before network upload and clears their selection", async () => {
     vi.mocked(getManagedCfdiSetup).mockResolvedValue(configured);
@@ -156,7 +156,7 @@ describe("Activación fiscal administrada", () => {
     await screen.findByLabelText("Contraseña del CSD");
     expect(screen.getByRole("alert")).toHaveTextContent("no coincide");
     expect(screen.getByRole("button", { name: "Enviar CSD" })).toBeDisabled();
-    expect(screen.getByText("4. Emisión Live · Pendiente")).toBeInTheDocument();
+    expect(screen.getByText("4. Facturación real · Pendiente")).toBeInTheDocument();
   });
   it("can retry a failed initial read without starting another organization", async () => {
     vi.mocked(getManagedCfdiSetup).mockRejectedValueOnce(new Error("private body")).mockResolvedValueOnce(configured);
@@ -176,10 +176,10 @@ describe("Activación fiscal administrada", () => {
     uploadFiles();
     fireEvent.submit(screen.getByRole("button", { name: "Enviar CSD" }).closest("form")!);
     await screen.findByText(/Certificados enviados/);
-    expect(screen.getByText("4. Emisión Live · Pendiente")).toBeInTheDocument();
+    expect(screen.getByText("4. Facturación real · Pendiente")).toBeInTheDocument();
     vi.mocked(refreshManagedCfdiSetup).mockResolvedValue({ ...configured, production_ready: true });
     fireEvent.click(screen.getByRole("button", { name: "Consultar estado de activación" }));
-    await screen.findByText("4. Emisión Live · Lista");
+    await screen.findByText("4. Facturación real · Lista");
   });
   it("opens authorization only after an explicit click and never trusts an alternate URL", async () => {
     vi.mocked(getManagedCfdiSetup).mockResolvedValue(configured);
@@ -192,7 +192,7 @@ describe("Activación fiscal administrada", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cerrar autorización" }));
     expect(screen.queryByTitle("Manifiesto de autorización fiscal")).not.toBeInTheDocument();
     expect(refreshManagedCfdiSetup).not.toHaveBeenCalled();
-    expect(screen.getByText("4. Emisión Live · Pendiente")).toBeInTheDocument();
+    expect(screen.getByText("4. Facturación real · Pendiente")).toBeInTheDocument();
   });
   it("does not embed an unexpected provider URL", async () => {
     vi.mocked(getManagedCfdiSetup).mockResolvedValue({ ...configured, manifest_url: "https://attacker.invalid" as ManagedCfdiSetup["manifest_url"] });
@@ -209,7 +209,7 @@ describe("Activación fiscal administrada", () => {
     fireEvent.click(button);
     fireEvent.click(button);
     expect(startManagedCfdiSetup).toHaveBeenCalledOnce();
-    expect(screen.getByRole("combobox", { name: "Ambiente fiscal" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Modo de facturación" })).toBeDisabled();
     await act(async () => pending.resolve(configured));
   });
   it("ignores a completed mutation after unmount", async () => {

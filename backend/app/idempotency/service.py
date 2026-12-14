@@ -40,9 +40,15 @@ def claim(db: Session, *, tenant_id: UUID, key: str, request_hash: str) -> Idemp
     existing = _by_key(db, tenant_id=tenant_id, key=key, for_update=True)
     if existing is not None:
         if existing.request_hash != request_hash:
-            raise bad_request("Idempotency key reused with different request body")
+            raise bad_request(
+                "Esta operación ya se registró con otros datos. Actualiza la página y revisa el "
+                "resultado antes de intentar de nuevo."
+            )
         if existing.response_status is None or existing.response_body is None:
-            raise conflict("Idempotent request is still processing")
+            raise conflict(
+                "Esta operación todavía se está procesando. Espera unos segundos y revisa el "
+                "resultado."
+            )
         return existing
 
     now = datetime.now(UTC)
@@ -65,9 +71,15 @@ def claim(db: Session, *, tenant_id: UUID, key: str, request_hash: str) -> Idemp
         if existing is None:
             raise
         if existing.request_hash != request_hash:
-            raise bad_request("Idempotency key reused with different request body") from None
+            raise bad_request(
+                "Esta operación ya se registró con otros datos. Actualiza la página y revisa el "
+                "resultado antes de intentar de nuevo."
+            ) from None
         if existing.response_status is None or existing.response_body is None:
-            raise conflict("Idempotent request is still processing") from None
+            raise conflict(
+                "Esta operación todavía se está procesando. Espera unos segundos y revisa el "
+                "resultado."
+            ) from None
         return existing
     return None
 
@@ -86,7 +98,10 @@ def store(
     if record is None:
         raise RuntimeError("Idempotency response stored without a reservation")
     if record.request_hash != request_hash:
-        raise bad_request("Idempotency key reused with different request body")
+        raise bad_request(
+            "Esta operación ya se registró con otros datos. Actualiza la página y revisa el "
+            "resultado antes de intentar de nuevo."
+        )
     record.response_status = response_status
     record.response_body = response_body
     record.expires_at = datetime.now(UTC) + timedelta(

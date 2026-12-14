@@ -7,10 +7,6 @@
 // micro-interaction styles. Home.tsx and the showcase both import from here —
 // keeping styling in one place instead of duplicating ~430 lines of CSS.
 import type { CSSProperties } from "react";
-// Display face de la landing (solo titulares). Importada aquí — no en main.tsx —
-// para que el CSS/woff2 caigan en el chunk lazy de Home y las rutas de la app
-// no paguen la fuente. Cubre también /kova-showcase-video vía LandingStyleTag.
-import "@fontsource-variable/bricolage-grotesque/wght.css";
 
 /* ─── Theme ──────────────────────────────────────────────────────────────── */
 export type Theme = "light" | "dark";

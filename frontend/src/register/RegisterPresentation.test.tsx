@@ -36,10 +36,20 @@ describe("RegisterProductCard", () => {
     expect(latte).toHaveTextContent("LM");
     expect(cookie).toHaveTextContent("GA");
     expect(latte).toHaveAttribute("aria-hidden", "true");
-    expect(latte!.style.backgroundColor).toBe(tea!.style.backgroundColor);
+    expect(latte!.style.color).not.toBe("");
+    expect(latte!.style.color).toBe(tea!.style.color);
     expect(screen.getByRole("button", { name: "Agregar Latte mediano" })).toBeInTheDocument();
 
     rerender(<RegisterProductCard ariaLabel="Agregar Latte" name="Latte" price="45.00" accentSeed="bebidas" image={<span>foto</span>} />);
     expect(screen.queryByTestId("product-monogram")).not.toBeInTheDocument();
+  });
+
+  it("gives a grid tile without a photo the same 80 px block a photo uses", () => {
+    render(<RegisterProductCard gridTile ariaLabel="Agregar Cuerno" name="Cuerno" price="16.00" accentSeed="pan" />);
+    const monogram = screen.getByTestId("product-monogram");
+    expect(monogram).toHaveClass("h-20", "w-full");
+    expect(monogram).toHaveTextContent("CU");
+    // The monogram replaces the photo slot instead of sitting beside the name.
+    expect(monogram.parentElement).toBe(screen.getByText("Cuerno").parentElement!.parentElement);
   });
 });

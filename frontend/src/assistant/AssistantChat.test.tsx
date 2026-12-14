@@ -12,22 +12,22 @@ afterEach(() => vi.unstubAllGlobals());
 describe("provider-aware assistant quota", () => {
   it("distinguishes a temporary limit from the rolling daily token allowance", () => {
     render(<AssistantUsage usage={{ tenant_used: 200, tenant_limit: 60000, user_used: 200, user_limit: 60000, reset_at: "2026-10-08T02:00:00Z", unit: "tokens", provider: "groq", window: "rolling_24h", limit_kind: "temporary" }} />);
-    expect(screen.getByText("La IA tiene una pausa temporal")).toBeInTheDocument();
-    expect(screen.getByText(/60,000 tokens/)).toBeInTheDocument();
-    expect(screen.getByText(/Se libera gradualmente/)).toBeInTheDocument();
+    expect(screen.getByText("El asistente tiene una pausa temporal")).toBeInTheDocument();
+    expect(screen.queryByText(/tokens|neuronas/)).toBeNull();
+    expect(screen.getByText(/se liberan poco a poco/)).toBeInTheDocument();
     expect(screen.getByText("La ayuda y los reportes directos siguen disponibles.")).toBeInTheDocument();
   });
   it("keeps older quota payloads readable", () => {
     render(<AssistantUsage usage={{ tenant_used: 8000, tenant_limit: 9000, user_used: 8000, user_limit: 9000, reset_at: "2026-10-08T00:00:00Z" }} />);
-    expect(screen.getByText(/9,000 unidades/)).toBeInTheDocument();
-    expect(screen.getByText(/89% de la cuota diaria/)).toBeInTheDocument();
+    expect(screen.getByText("Consultas de hoy: 89 %")).toBeInTheDocument();
+    expect(screen.getByText(/lleva 89 % de las consultas disponibles hoy/)).toBeInTheDocument();
   });
   it("distinguishes the shared monthly pause from a business daily allowance", () => {
     render(<AssistantUsage usage={{ tenant_used: 200, tenant_limit: 60000, user_used: 200,
       user_limit: 60000, reset_at: "2026-10-09T00:00:00Z", retry_at: "2026-11-01T00:00:00Z",
       unit: "tokens", provider: "openrouter", window: "utc_day", limit_kind: "provider_monthly" }} />);
-    expect(screen.getByText("La capacidad mensual compartida de IA se agotó")).toBeInTheDocument();
-    expect(screen.getByText(/Cuota diaria compartida: 200/)).toBeInTheDocument();
+    expect(screen.getByText("El asistente alcanzó su límite del mes")).toBeInTheDocument();
+    expect(screen.getByText(/vuelve a responder preguntas abiertas el \d+ de (octubre|noviembre)/)).toBeInTheDocument();
     expect(screen.getByText("La ayuda y los reportes directos siguen disponibles.")).toBeInTheDocument();
   });
 });

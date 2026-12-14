@@ -90,7 +90,7 @@ test.describe("stack efímero sin mocks", () => {
     await page.getByRole("button", { name: /^cobrar$/i }).click();
     await expect(page.getByRole("status").filter({ hasText: /venta completada\.?/i }))
       .toHaveText(/venta completada\.?/i);
-    const link = page.getByRole("link", { name: /abrir orden/i });
+    const link = page.getByRole("link", { name: /abrir venta/i });
     await expect(link).toHaveAttribute("href", /^\/orders\/[0-9a-f-]+$/);
     const orderPath = await link.getAttribute("href");
     expect(orderPath).toBeTruthy();

@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { apiErrorDetailText, resolveApiErrorMessage, resolveUserFacingError, safeUserMessage } from "./apiError";
+import {
+  apiErrorDetailText,
+  apiErrorReference,
+  resolveApiErrorMessage,
+  resolveUserFacingError,
+  safeUserMessage,
+} from "./apiError";
 import { copy } from "@/i18n/messages";
 
 class FakeApiError extends Error {
@@ -46,6 +52,56 @@ describe("resolveApiErrorMessage", () => {
 
   it("keeps the module fallback for other statuses (e.g. 422)", () => {
     expect(resolveApiErrorMessage(new FakeApiError("invalid", 422), FALLBACK)).toBe(FALLBACK);
+  });
+
+  it("adds the backend support reference to 5xx copy when present", () => {
+    const body = JSON.stringify({ detail: "Tuvimos un problema de nuestro lado.", reference: "3F2A9C1E" });
+    expect(resolveApiErrorMessage(new FakeApiError(body, 500), FALLBACK)).toBe(
+      copy.errors.serverWithReference("3F2A9C1E"),
+    );
+    expect(copy.errors.serverWithReference("3F2A9C1E")).toContain("referencia 3F2A9C1E");
+  });
+
+  it.each([
+    JSON.stringify({ reference: "<script>" }),
+    JSON.stringify({ reference: "3f2a9c1e-0000" }),
+    JSON.stringify({ detail: "Database error" }),
+    "<html>Internal server error</html>",
+  ])("ignores missing or malformed references on 5xx: %s", body => {
+    expect(apiErrorReference(new FakeApiError(body, 500))).toBeNull();
+    expect(resolveApiErrorMessage(new FakeApiError(body, 500), FALLBACK)).toBe(copy.errors.server);
+  });
+
+  it("shows the backend's Spanish guidance for 4xx errors", () => {
+    const shift = JSON.stringify({ detail: "Ya hay un turno abierto. Continúa con ese turno o ciérralo antes de abrir uno nuevo." });
+    expect(resolveApiErrorMessage(new FakeApiError(shift, 400), FALLBACK)).toBe(
+      "Ya hay un turno abierto. Continúa con ese turno o ciérralo antes de abrir uno nuevo.",
+    );
+    const payments = JSON.stringify({ detail: "Los pagos suman $90.00 y el total de la venta es $100.00. Ajusta los montos para que coincidan." });
+    expect(resolveApiErrorMessage(new FakeApiError(payments, 400), FALLBACK)).toContain("Los pagos suman $90.00");
+    const session = JSON.stringify({ detail: "Tu sesión venció. Inicia sesión de nuevo." });
+    expect(resolveApiErrorMessage(new FakeApiError(session, 401), FALLBACK)).toBe("Tu sesión venció. Inicia sesión de nuevo.");
+  });
+
+  it("reads the message of a structured { code, message } detail without exposing the code", () => {
+    const body = JSON.stringify({
+      detail: { code: "OUT_OF_STOCK", available: 0, message: "No hay stock suficiente para vender este producto. Actualiza inventario antes de cobrar." },
+    });
+    expect(resolveApiErrorMessage(new FakeApiError(body, 422), FALLBACK)).toBe(
+      "No hay stock suficiente para vender este producto. Actualiza inventario antes de cobrar.",
+    );
+  });
+
+  it.each([
+    JSON.stringify({ detail: "A shift is already open for this tenant" }),
+    JSON.stringify({ detail: "Category name already exists" }),
+    JSON.stringify({ detail: "No se pudo verificar la conexión: provider_authentication_failed" }),
+    JSON.stringify({ detail: [{ loc: ["body", "price"], msg: "Field required", type: "missing" }] }),
+    JSON.stringify({ detail: { code: "OUT_OF_STOCK" } }),
+    JSON.stringify({ detail: "El cliente 11111111-1111-4111-8111-111111111111 no existe" }),
+    "Not Found",
+  ])("keeps the module fallback for English, technical or unstructured 4xx bodies: %s", body => {
+    expect(resolveApiErrorMessage(new FakeApiError(body, 400), FALLBACK)).toBe(FALLBACK);
   });
 
   it("keeps the module fallback for unknown errors", () => {

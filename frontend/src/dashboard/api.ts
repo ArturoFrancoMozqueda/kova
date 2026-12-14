@@ -11,6 +11,12 @@ export type DashboardOverview = {
   advanced_reports_available?: boolean;
   hourly: SalesByHourRow[];
   previous_summary: SalesSummary;
+  /** Moment of the read in the business time zone (ISO with offset). Optional:
+   * an older backend may briefly serve an installed PWA during recovery. */
+  as_of?: string;
+  /** Previous period up to the same elapsed time as the current one. */
+  previous_comparable_summary?: SalesSummary;
+  previous_hourly?: SalesByHourRow[];
   timezone: string;
   active_catalog_count: number;
   tracked_inventory_count: number;

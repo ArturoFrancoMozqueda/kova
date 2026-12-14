@@ -129,8 +129,8 @@ export function CfdiDocumentsPanel({
               >
                 <p className="font-medium tabular-nums">
                   {document.environment === "test"
-                    ? "Test · Sin validez fiscal"
-                    : "Live · Producción fiscal"}{" "}
+                    ? "Modo de prueba (sin validez fiscal)"
+                    : "Facturación real"}{" "}
                   · {formatMoney(document.total_amount)}
                 </p>
                 <p className="text-sm" role="status">
@@ -249,7 +249,7 @@ export function CfdiDocumentsPanel({
         <p className="text-sm mt-4">
           {canceling?.environment === "live"
             ? "Esta acción solicita al proveedor la cancelación de un CFDI real. La factura sólo se considera cancelada cuando el SAT lo confirme."
-            : "Cancelarás un documento del ambiente Test, sin validez fiscal."}
+            : "Cancelarás un documento del modo de prueba, sin validez fiscal."}
         </p>
         <p className="text-sm my-3 break-all">UUID: {canceling?.uuid}</p>
         <form

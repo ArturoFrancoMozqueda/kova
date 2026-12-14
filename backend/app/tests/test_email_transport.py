@@ -53,6 +53,21 @@ def sent_mail(monkeypatch):
             ],
         ),
         (
+            service.send_payment_failed_email,
+            {
+                "amount_minor_units": 49900,
+                "currency": "mxn",
+                "grace_ends_text": "15 de diciembre de 2026, 14:30 h",
+                "invoice_number": "QA-FALLO-001",
+            },
+            "No pudimos cobrar tu suscripción de Kova",
+            [
+                "No pudimos cobrar tu suscripción", "$499.00 MXN",
+                "15 de diciembre de 2026, 14:30 h", "QA-FALLO-001", "Actualizar método de pago",
+            ],
+            ["https://qa.kova.invalid/settings/billing"],
+        ),
+        (
             service.send_trial_ending_email,
             {"trial_ends_iso": "2026-11-26"},
             "Tu periodo de prueba de Kova termina pronto",
@@ -84,7 +99,7 @@ def test_six_templates_keep_destination_subject_money_unicode_and_action_links(
     sent_mail, function, kwargs, subject, content, links
 ):
     result = function(to="recipient@example.invalid", **kwargs)
-    if function is service.send_trial_ending_email:
+    if function in (service.send_trial_ending_email, service.send_payment_failed_email):
         assert result is True
     assert len(sent_mail) == 1
     mail = sent_mail[0]
@@ -160,7 +175,7 @@ def test_provider_failures_log_only_a_fixed_category_without_addresses_tokens_or
     assert not sent_mail
 
 
-@pytest.mark.parametrize("kind", ["welcome", "payment_receipt"])
+@pytest.mark.parametrize("kind", ["welcome", "payment_receipt", "payment_failed"])
 def test_billing_transport_uses_a_stable_recipient_and_content_key(sent_mail, monkeypatch, kind):
     import resend
 

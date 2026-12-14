@@ -65,6 +65,17 @@ Cada área opcional se aísla con savepoint: un fallo SQL produce `unavailable`,
 métricas ni alertas parciales. La UI comunica lectura parcial y nunca convierte
 el fallo en cero pendientes. No requiere migraciones ni nuevas acciones externas.
 
+## Comparativo del periodo en curso (2026-12-13)
+
+El periodo del Panel termina ahora; su comparativo es el periodo anterior hasta la misma hora local
+(`previous_comparable_summary`, con `as_of`), rotulado «vs ayer a esta hora» o «a esta hora» en 7 y
+30 días. `previous_summary` conserva el periodo anterior completo. En «Hoy» la gráfica horaria se
+detiene en la hora en curso y dibuja ayer completo (`previous_hourly`) como línea punteada; las horas
+futuras no se ofrecen ni se dibujan como $0. Ventas y ticket promedio muestran su variación sólo con
+la base que ya devuelve ese resumen (ticket con al menos cinco ventas). Un backend anterior sin estos
+campos conserva el comparativo completo y su rótulo original. Definición en
+`docs/report-metric-definitions.md`.
+
 ## Navegación y dispositivo
 
 Filtrar o cambiar periodo sólo cambia la consulta. Abrir una herramienta operativa

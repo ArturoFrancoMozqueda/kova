@@ -125,4 +125,4 @@ def test_offline_sync_invalid_sale_returns_failed_result(client):
     result = response.json()["results"][0]
     assert result["status"] == "failed"
     assert result["order_id"] is None
-    assert "Product not found" in result["error"]
+    assert "No encontramos este producto" in result["error"]

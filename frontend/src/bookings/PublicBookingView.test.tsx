@@ -138,3 +138,18 @@ it("presents a retryable error instead of inventing an empty agenda on malformed
     screen.queryByText(/Unexpected token|upstream error/),
   ).not.toBeInTheDocument();
 });
+it.each([
+  [403, { detail: "Permiso denegado" }, "Esta agenda no está disponible en este momento. Comunícate con el negocio para reservar."],
+  [400, { detail: "ValidationError: page_token constraint failed" }, "No pudimos confirmar la reserva. Vuelve a consultar antes de enviarla otra vez."],
+])("shows a diner-friendly message when the agenda answers %i", async (status, body, expected) => {
+  fetchMock.mockImplementation(async () => json(body, status));
+  render(
+    <MemoryRouter initialEntries={["/reservar/page"]}>
+      <Routes>
+        <Route path="/reservar/:token" element={<PublicBookingView />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText(expected)).toBeInTheDocument();
+  expect(screen.queryByText(/gerente|ValidationError|page_token/)).toBeNull();
+});

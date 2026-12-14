@@ -11,7 +11,7 @@ it.each([[1, 20], [7, 140]])("describes %s refund events across five orders with
   expect(screen.getByText(`${expectedFrequency} eventos por cada 100 órdenes`)).toBeInTheDocument();
   expect(screen.getByText(`Se registraron ${expectedFrequency} eventos de devolución por cada 100 órdenes; conviene revisarlos.`)).toBeInTheDocument();
   expect(screen.queryByText(/% de las órdenes/)).not.toBeInTheDocument();
-  expect(screen.getByText(/una orden puede tener varias devoluciones parciales/)).toBeInTheDocument();
+  expect(screen.getByText(/una venta puede tener varias devoluciones parciales/)).toBeInTheDocument();
 });
 
 it("retains the no-refunds explanation when there are no refund events", () => {

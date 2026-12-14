@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/v1/settings", tags=["settings"])
 def _tenant_name(db: Session, tenant_id: UUID) -> str:
     tenant = get_tenant_by_id(db, tenant_id)
     if tenant is None:
-        raise not_found("Tenant not found")
+        raise not_found("No encontramos los datos de tu negocio. Vuelve a iniciar sesión.")
     return tenant.name
 
 

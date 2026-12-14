@@ -49,6 +49,9 @@ type ViewEmptyCta =
  * Inviting empty state with an icon, headline, body, and up to two CTAs.
  * `bare` skips the own Card/CardContent wrapper for call sites that already
  * render inside another Card (avoids a card-in-card double border/shadow).
+ * `stacked` keeps a centered column (illustration, title, text up to 420 px,
+ * actions) at every width, for a first-run state that fills a whole panel
+ * where the side-by-side row would squeeze the text into a narrow column.
  */
 export function ViewEmpty({
   icon,
@@ -57,6 +60,7 @@ export function ViewEmpty({
   primaryCta,
   secondaryCta,
   bare,
+  stacked,
   illustration,
 }: {
   icon: ReactNode;
@@ -67,24 +71,33 @@ export function ViewEmpty({
   primaryCta?: ViewEmptyCta;
   secondaryCta?: ViewEmptyCta;
   bare?: boolean;
+  stacked?: boolean;
 }) {
   const content = (
     <>
       {illustration ? <EmptyIllustration name={illustration} /> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-kova-blue/10 text-kova-blue">
         {icon}
       </div>}
-      <div className="flex-1">
+      <div className={stacked ? "max-w-[420px]" : "flex-1"}>
         <h2 className="text-base font-semibold">{title}</h2>
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>
+        <p className="mt-1 text-sm leading-6 text-kova-ink/80">{body}</p>
       </div>
       {primaryCta || secondaryCta ? (
-        <div className="flex flex-wrap justify-center gap-2 sm:shrink-0 sm:justify-start">
+        <div className={stacked ? "flex flex-wrap justify-center gap-2" : "flex flex-wrap justify-center gap-2 sm:shrink-0 sm:justify-start"}>
           {primaryCta ? <CtaButton cta={primaryCta} variant="default" /> : null}
           {secondaryCta ? <CtaButton cta={secondaryCta} variant="outline" /> : null}
         </div>
       ) : null}
     </>
   );
+
+  if (bare && stacked) {
+    return (
+      <div className="mx-auto flex flex-col items-center gap-4 py-10 text-center">
+        {content}
+      </div>
+    );
+  }
 
   if (bare) {
     return (
@@ -96,7 +109,9 @@ export function ViewEmpty({
 
   return (
     <Card className="animate-fade-in border-kova-blue/20 bg-kova-blue/[0.03]">
-      <CardContent className="flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center">
+      <CardContent className={stacked
+        ? "flex flex-col items-center gap-4 p-6 text-center"
+        : "flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center"}>
         {content}
       </CardContent>
     </Card>

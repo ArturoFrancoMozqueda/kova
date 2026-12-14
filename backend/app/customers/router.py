@@ -96,7 +96,9 @@ def customer_activity(
 
 def _save(db, membership, body, key, user_id, customer_id=None):
     if not key:
-        raise bad_request("Idempotency-Key header is required")
+        raise bad_request(
+            "No pudimos identificar esta operación. Actualiza la página e intenta de nuevo."
+        )
     fingerprint = hashlib.sha256(
         f"customer:{customer_id}:{body.model_dump_json()}".encode()
     ).hexdigest()

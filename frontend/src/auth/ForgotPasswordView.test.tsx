@@ -89,8 +89,8 @@ it("ignora tokens de prueba y no crea un enlace de recuperación desde la respue
   send();
   expect(await screen.findByRole("status")).toHaveTextContent(copy.auth.forgotPasswordSent);
   expect(screen.queryByText(devToken)).not.toBeInTheDocument();
-  expect(screen.queryByText(copy.auth.devResetReady)).not.toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: copy.auth.devResetOpen })).not.toBeInTheDocument();
+  expect(screen.queryByText(/token de prueba/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /restablecimiento/i })).not.toBeInTheDocument();
   expect(document.querySelector('a[href*="reset-password?token="]')).toBeNull();
   expect(screen.getByRole("link", { name: copy.auth.backToLogin })).toHaveAttribute("href", "/login");
 });

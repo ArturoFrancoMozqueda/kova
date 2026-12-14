@@ -1241,6 +1241,72 @@ describe("RegisterView cash-without-shift guard", () => {
     );
     expect(screen.getByRole("button", { name: copy.register.completeSale })).toBeDisabled();
   });
+
+  describe("on desktop", () => {
+    let originalWidth: number;
+    beforeEach(() => {
+      originalWidth = window.innerWidth;
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
+    });
+    afterEach(() => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
+    });
+
+    it("keeps one compact line per product where the minus removes the last unit with undo", async () => {
+      getOpenShift.mockResolvedValue(openShift);
+      renderRegister();
+      await addProductToCart();
+
+      const line = await screen.findByTestId("cart-line");
+      expect(within(line).getByText(product.name)).toBeInTheDocument();
+      expect(within(line).getByText("$50.00")).toBeInTheDocument();
+      expect(within(line).queryByRole("button", { name: copy.register.decreaseQuantity })).not.toBeInTheDocument();
+      fireEvent.click(within(line).getByRole("button", { name: copy.register.increaseQuantity }));
+      expect(within(line).getByText("$100.00")).toBeInTheDocument();
+      fireEvent.click(within(line).getByRole("button", { name: copy.register.decreaseQuantity }));
+      fireEvent.click(within(line).getByRole("button", { name: copy.register.removeItem(product.name) }));
+
+      await waitFor(() => expect(screen.queryByTestId("cart-line")).not.toBeInTheDocument());
+      expect(await screen.findByRole("button", { name: copy.register.undo })).toBeInTheDocument();
+    });
+
+    it("keeps payment, cash received and Cobrar in the footer, apart from the cart and sale options", async () => {
+      getOpenShift.mockResolvedValue(openShift);
+      renderRegister();
+      await addProductToCart();
+
+      const line = await screen.findByTestId("cart-line");
+      const scroller = line.closest(".overflow-y-auto")!;
+      const charge = screen.getByRole("button", { name: copy.register.completeSale });
+      expect(scroller).toContainElement(screen.getByText(copy.register.saleOptions));
+      expect(scroller).not.toContainElement(charge);
+      expect(scroller).not.toContainElement(screen.getByRole("radiogroup", { name: copy.register.paymentMethod }));
+      expect(scroller).not.toContainElement(screen.getByLabelText(copy.register.amountTendered));
+      expect(charge.closest("form")).toContainElement(line);
+    });
+
+    it("replaces the cart with the confirmation, change and next sale, focused for the keyboard", async () => {
+      getOpenShift.mockResolvedValue(openShift);
+      queueOfflineSale.mockResolvedValue({ client_uuid: "desktop-sale" });
+      syncOfflineSales.mockResolvedValue([{ status: "synced", order: { id: "desktop-order", total_amount: "50.00" } }]);
+      renderRegister();
+      await addProductToCart();
+      fireEvent.change(screen.getByLabelText(copy.register.amountTendered), { target: { value: "120" } });
+      fireEvent.click(screen.getByRole("button", { name: copy.register.completeSale }));
+
+      const confirmation = await screen.findByRole("region", { name: copy.register.saleSuccessTitle });
+      expect(within(confirmation).getByText("$50.00")).toBeInTheDocument();
+      expect(within(confirmation).getByText(copy.register.changeDue).parentElement).toHaveTextContent("$70.00");
+      const next = within(confirmation).getByRole("button", { name: copy.register.newSale });
+      await waitFor(() => expect(next).toHaveFocus());
+      // The $0.00 cart and its Cobrar button are not left behind it.
+      expect(screen.queryByRole("button", { name: copy.register.completeSale })).not.toBeInTheDocument();
+
+      fireEvent.click(next);
+      expect(await screen.findByRole("button", { name: copy.register.completeSale })).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: copy.register.saleSuccessTitle })).not.toBeInTheDocument();
+    });
+  });
 });
 
 describe("RegisterView cache-first catalog", () => {

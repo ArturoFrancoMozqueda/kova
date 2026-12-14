@@ -239,7 +239,7 @@ describe("App shell", () => {
     fireEvent.click(screen.getByRole("button", { name: /^cobrar$/i }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(/venta completada/i);
-    const openOrderLinks = screen.getAllByRole("link", { name: /abrir orden/i });
+    const openOrderLinks = screen.getAllByRole("link", { name: /abrir venta/i });
     expect(openOrderLinks.length).toBeGreaterThan(0);
     openOrderLinks.forEach((link) => expect(link).toHaveAttribute("href", "/orders/order-1"));
   });

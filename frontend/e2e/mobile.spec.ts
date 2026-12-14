@@ -803,7 +803,7 @@ test("inventory low-stock workflow fits phone and tablet", async ({ page }) => {
     await expect(page.getByRole("heading", { name: /inventario/i, level: 1 })).toBeVisible();
     await expect(page.getByText(/existencias bajas/i).first()).toBeVisible();
     await expect(page.getByText("2 disponible, umbral 6.")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Ajustar stock: Concha" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Ajustar existencias: Concha" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Ajustar", exact: true })).toBeVisible();
     await page.getByLabel(/filtrar inventario/i).selectOption("low");
     await expect(page.getByRole("heading", { name: "Concha" })).toBeVisible();

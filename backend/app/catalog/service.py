@@ -37,7 +37,7 @@ def _generate_sku(db: Session, *, tenant_id: UUID, category_id: UUID | None) -> 
         candidate = f"{prefix}-{suffix}"
         if not repo.get_product_by_sku(db, tenant_id=tenant_id, sku=candidate):
             return candidate
-    raise bad_request("Could not generate a unique SKU; please specify one")
+    raise bad_request("No pudimos generar un SKU único. Escribe uno manualmente.")
 
 
 def _hash_payload(payload: dict[str, Any]) -> str:
@@ -71,7 +71,10 @@ def _stored_response(
         or (resource_id is not None and response.get("id") != str(resource_id))
         or existing.response_status != (200 if resource_id is not None else 201)
     ):
-        raise bad_request("Idempotency key reused for a different catalog resource")
+        raise bad_request(
+            "Esta operación ya se usó con otro elemento del catálogo. Actualiza la página e "
+            "intenta de nuevo."
+        )
     return existing.response_status, response
 
 
@@ -187,7 +190,7 @@ def create_category(
     if stored:
         return stored
     if repo.get_category_by_name(db, tenant_id=tenant_id, name=body.name):
-        raise bad_request("Category name already exists")
+        raise bad_request("Ya existe una categoría con ese nombre. Usa otro nombre.")
     category = repo.create_category(
         db,
         tenant_id=tenant_id,
@@ -243,11 +246,11 @@ def update_category(
         return stored
     category = repo.get_category(db, tenant_id=tenant_id, category_id=category_id)
     if not category:
-        raise not_found("Category not found")
+        raise not_found("No encontramos esta categoría. Actualiza el catálogo.")
     if body.name is not None and body.name != category.name:
         duplicate = repo.get_category_by_name(db, tenant_id=tenant_id, name=body.name)
         if duplicate:
-            raise bad_request("Category name already exists")
+            raise bad_request("Ya existe una categoría con ese nombre. Usa otro nombre.")
         category.name = body.name
     for field in ("description", "sort_order", "is_active"):
         value = getattr(body, field)
@@ -300,7 +303,7 @@ def deactivate_category(
         return stored
     category = repo.get_category(db, tenant_id=tenant_id, category_id=category_id)
     if not category:
-        raise not_found("Category not found")
+        raise not_found("No encontramos esta categoría. Actualiza el catálogo.")
     category.is_active = False
     db.flush()
     response_body = _category_body(category)
@@ -334,7 +337,7 @@ def _ensure_category(db: Session, *, tenant_id: UUID, category_id: UUID | None) 
         return
     category = repo.get_category(db, tenant_id=tenant_id, category_id=category_id)
     if not category or not category.is_active:
-        raise not_found("Category not found")
+        raise not_found("No encontramos esta categoría. Actualiza el catálogo.")
 
 
 def create_product(
@@ -365,7 +368,7 @@ def create_product(
         lock_by_id(db, tenant_id)
     _ensure_category(db, tenant_id=tenant_id, category_id=body.category_id)
     if body.sku and repo.get_product_by_sku(db, tenant_id=tenant_id, sku=body.sku):
-        raise bad_request("Product SKU already exists")
+        raise bad_request("Ya existe un producto con ese SKU. Usa otro SKU.")
     _ensure_barcode(db, tenant_id=tenant_id, barcode=body.barcode)
     sku = body.sku
     if not sku or not sku.strip():
@@ -452,14 +455,14 @@ def update_product(
         db.query(Product).filter_by(tenant_id=tenant_id, id=product_id).with_for_update().first()
     )
     if not product:
-        raise not_found("Product not found")
+        raise not_found("No encontramos este producto. Actualiza el catálogo e intenta de nuevo.")
     if "category_id" in body.model_fields_set:
         _ensure_category(db, tenant_id=tenant_id, category_id=body.category_id)
         product.category_id = body.category_id
     if body.sku is not None and body.sku != product.sku:
         duplicate = repo.get_product_by_sku(db, tenant_id=tenant_id, sku=body.sku)
         if duplicate:
-            raise bad_request("Product SKU already exists")
+            raise bad_request("Ya existe un producto con ese SKU. Usa otro SKU.")
         product.sku = body.sku
     if "barcode" in body.model_fields_set:
         _ensure_barcode(db, tenant_id=tenant_id, barcode=body.barcode, product_id=product.id)
@@ -552,7 +555,7 @@ def deactivate_product(
         return stored
     product = repo.get_product(db, tenant_id=tenant_id, product_id=product_id)
     if not product:
-        raise not_found("Product not found")
+        raise not_found("No encontramos este producto. Actualiza el catálogo e intenta de nuevo.")
     product.is_active = False
     db.flush()
     response_body = _product_body(product)

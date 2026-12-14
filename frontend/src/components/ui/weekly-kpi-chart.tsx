@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 
+import { TrendArea } from "@/components/charts/TrendArea";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 export type WeeklyKpiPoint = {
@@ -35,22 +37,35 @@ export function WeeklyKpiChart({
     );
   }, [data]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selectedIndex = selectedId
-    ? data.findIndex((point) => point.id === selectedId)
-    : bestIndex;
+  const matchingIndex = data.findIndex((point) => point.id === selectedId);
+  const selectedIndex = matchingIndex >= 0 ? matchingIndex : bestIndex;
+  const selectedPoint = data[selectedIndex];
   const ceiling = Math.max(referenceValue, ...data.map((point) => point.value), 1);
   const referenceBottom = Math.min(100, Math.max(0, (referenceValue / ceiling) * 100));
-  const minWidth = Math.max(560, data.length * 46);
+  const useArea = data.length > 14 || data.some(point => point.value < 0);
 
   return (
     <div className={cn("w-full", className)}>
       <p className="sr-only" aria-live="polite">
-        {selectedIndex >= 0
-          ? `${data[selectedIndex].fullLabel}: ${data[selectedIndex].valueLabel}`
-          : undefined}
+        {selectedPoint ? `${selectedPoint.fullLabel}: ${selectedPoint.valueLabel}` : undefined}
       </p>
-      <div className="overflow-x-auto pb-1">
-        <div className="relative h-48" style={{ minWidth }}>
+      {useArea ? (
+        <>
+          <TrendArea
+            points={data}
+            label="Tendencia de ventas netas"
+            reference={referenceValue > 0 ? referenceValue : undefined}
+            selectedIndex={selectedIndex}
+          />
+          <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            Consultar importe
+            <Select className="w-auto max-w-full text-sm" value={selectedPoint.id} onChange={event => setSelectedId(event.target.value)}>
+              {data.map(point => <option key={point.id} value={point.id}>{point.fullLabel} · {point.valueLabel}</option>)}
+            </Select>
+          </label>
+        </>
+      ) : (
+        <div className="relative h-48">
           {referenceValue > 0 ? (
             <div
               className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-kova-tertiary/70"
@@ -59,8 +74,8 @@ export function WeeklyKpiChart({
             />
           ) : null}
           <div
-            className="grid h-full items-end gap-2"
-            style={{ gridTemplateColumns: `repeat(${Math.max(1, data.length)}, minmax(36px, 1fr))` }}
+            className="grid h-full items-end gap-1 sm:gap-2"
+            style={{ gridTemplateColumns: `repeat(${Math.max(1, data.length)}, minmax(0, 1fr))` }}
           >
             {data.map((point, index) => {
               const isSelected = index === selectedIndex;
@@ -77,7 +92,7 @@ export function WeeklyKpiChart({
                 >
                   <span
                     className={cn(
-                      "mb-2 block truncate text-center text-[10px] font-semibold tabular-nums transition-opacity",
+                      "mb-2 block truncate text-center text-xs font-semibold tabular-nums transition-opacity",
                       isSelected ? "opacity-100 text-kova-ink" : "opacity-0 group-hover:opacity-100",
                     )}
                   >
@@ -95,7 +110,7 @@ export function WeeklyKpiChart({
                     style={{ height }}
                     aria-hidden
                   />
-                  <span className="mt-2 truncate text-center text-[11px] text-kova-tertiary">
+                  <span className="mt-2 truncate text-center text-xs text-kova-tertiary">
                     {point.label}
                   </span>
                 </button>
@@ -103,7 +118,7 @@ export function WeeklyKpiChart({
             })}
           </div>
         </div>
-      </div>
+      )}
       {referenceValue > 0 && referenceLabel ? (
         <p className="mt-2 border-t border-kova-border/70 pt-3 text-xs tabular-nums text-kova-tertiary">
           {referenceLabel}

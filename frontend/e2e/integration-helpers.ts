@@ -22,6 +22,8 @@ export async function createTenantThroughUi(
   await page.getByLabel(/correo/i).fill(credentials.email);
   await page.getByLabel(/contrase[ñn]a/i).fill(credentials.password);
   await page.locator("#acceptedTerms").check();
+  // Signup confirms the offer against the one already shown to the user.
+  await expect(page.getByText(/Prueba .+ sin tarjeta\. Después(?:,| elige)/i)).toBeVisible();
   await page.getByRole("button", { name: /crear cuenta/i }).click();
   await page.waitForURL(/\/dashboard$/, { timeout: 30_000 });
   await expect(page.locator("main")).toBeVisible();
